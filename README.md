@@ -1,91 +1,138 @@
-# davis-sdr-greenhouse · v2
+# Davis Vantage Pro 2 Telemetry Decoding via RTL-SDR · Version 2
 
-**Receptor Davis Vantage Pro 2 vía RTL-SDR + dashboard web en tiempo real, para invernadero.**
+[![Tests](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml/badge.svg)](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-2.2.0-informational.svg)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/python-%E2%89%A53.9_stdlib_only-blue.svg)](pyproject.toml)
+[![Version 1.0](https://img.shields.io/badge/Version_1.0-IJSAMI_Vol._20,_2026-lightgrey.svg)](https://github.com/Sibajx/davis-sdr-greenhouse)
 
-> **Este es el repositorio principal del proyecto (v2).** La versión anterior, **v1.0**, está en [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse): contiene el **artículo**, los datos y el software con el que se obtuvieron los resultados publicados, y se conserva sin cambios como referencia del paper.
-> Aquí está la versión **en operación**: el mismo sistema con errores corregidos, recepción más estable, promediado tipo consola Davis y un dashboard web con cuentas de usuario.
+A low-cost SDR edge receiver that decodes the 915 MHz radio telemetry of a Davis Vantage Pro 2 weather station on a Raspberry Pi 5. It stores the data locally and serves it through a real-time web dashboard for monitoring a greenhouse drying system.
 
-*English summary: main repository of the project (v2). Version 1.0 lives in [davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse), the repository of the article "A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems". That repository keeps the paper and the v1.0 code used for its results. This one contains the production system: protocol fixes, a two-phase SDR watchdog, Davis-console style averaging and a web dashboard (live and historical charts, user accounts, CSV/TXT/PNG export). Pure Python standard library; tested on a Raspberry Pi 5.*
-
----
-
-## Relación con la v1.0
-
-| | [davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (v1.0) | **davis-sdr-greenhouse-v2** (este) |
-|---|---|---|
-| Propósito | Artículo + reproducibilidad de sus resultados | Sistema en operación continua |
-| Software | `davis_monitor` v1.0 | `davis_monitor` + `davis_web` v2.2 |
-| Datos | Campaña 29-ago → 4-sep-2026 | Se generan en `datos/` (no se suben a git) |
-| Estado | Congelado (referencia del paper) | Activo |
-
-**¿Cambian los resultados del artículo?** Las variables validadas en el paper (**temperatura, humedad, radiación solar e índice UV**) se decodifican **igual** en v2: se re-decodificaron las 270 517 tramas de la campaña con ambas versiones y coinciden (diferencias ≤ 0.05 por redondeo). Lo que v2 corrige está fuera de esas métricas o las mejora:
-
-- **Watchdog SDR:** el de v1.0 cortaba la sincronización de rtldavis. Era la causa de la mayoría de las intervenciones del watchdog y de los huecos que bajaban el PDR.
-- **Lectura del ID y de la batería:** se leían de bits equivocados. Con batería baja se habrían descartado todas las tramas.
-- **Paquete `0xE`:** es el **contador de lluvia**, no humedad de hoja.
-- **Tasa de lluvia:** usaba una fórmula incorrecta.
-- **Tramas basura que pasaban el CRC:** ahora se descartan.
-
-El detalle, con evidencia, está en [`docs/reporte_davis.md`](docs/reporte_davis.md).
+This is the **main repository** of the project. **Version 2** is the system in continuous operation: corrected protocol decoding, a two-phase SDR watchdog, automatic recovery from USB faults, Davis-console style averaging and a web dashboard with user accounts. **Version 1.0** is the software behind the published article and lives in [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse), frozen as the reference for that paper.
 
 ---
 
-## Qué incluye
+## 📄 Validation campaign (Version 2)
+* **Period:** November 7–16, 2026 (10 full days, 5-min records)
+* **Reference:** official Davis Vantage Pro 2 console archive (WeatherLink, 30 min)
+* **Data, scripts, figures and tables:** [`paper/campana_noviembre_2026/`](paper/campana_noviembre_2026/)
+* **Campaign summary (PDF, Spanish):** [`documento/resumen_campana_noviembre.pdf`](paper/campana_noviembre_2026/documento/resumen_campana_noviembre.pdf)
+* **Version 1.0 article:** *A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems*, IJSAMI Vol. 20, 2026 (see [Version 1.0](https://github.com/Sibajx/davis-sdr-greenhouse))
+
+---
+
+## 📊 Experimental results (Nov 7–16, 2026)
+
+### Accuracy against the official station (480 paired readings)
+
+| Variable | MAE | RMSE | Bias | r |
+| :--- | ---: | ---: | ---: | ---: |
+| **Temperature** | 0.154 °C | 0.183 °C | +0.028 °C | 0.999 |
+| **Relative humidity** | 0.39 % | 0.51 % | −0.05 % | 0.9995 |
+| **Dew point** | 0.163 °C | 0.203 °C | +0.022 °C | 0.994 |
+| **Solar radiation** (30-min average) | 2.68 W/m² | 8.11 W/m² | −0.44 W/m² | 0.9994 |
+| **UV index** (30-min average) | 0.043 | 0.080 | +0.043 | 0.9999 |
+| **Wind speed** (30-min average) | 0.41 km/h | 0.50 km/h | −0.06 km/h | 0.979 |
+
+Instantaneous values, Bland–Altman limits and 30-min averages: [`resultados/correlacion/`](paper/campana_noviembre_2026/resultados/correlacion/).
+
+### Reliability: Version 1.0 vs Version 2
+
+Both versions measured with the same method, over the internal per-minute records of each campaign:
+
+| Metric | Version 1.0 (Aug 29 – Sep 3) | **Version 2** (Nov 7–16) |
+| :--- | ---: | ---: |
+| Days analyzed | 6 | 10 |
+| Packets received / expected | 198,462 / 197,846 | 332,791 / 331,201 |
+| **Packet Delivery Ratio (PDR)** | 98.93 % | **99.09 %** |
+| Minutes with ≥ 90 % link quality | 98.89 % | **99.56 %** |
+| Minutes without any packet (per day) | 6.33 | **1.20** |
+| **Watchdog restarts** | 95 (15.8 / day) | **4 (0.4 / day)** |
+| **MTBF** | 1.5 h | **60 h** |
+| MTTR (failure → receiver restarted) | 1.0 s (published) | 2.0 s |
+| Records written / valid | — | 2,880 / 2,880 (100 %) |
+
+Version 2 has fewer minutes without packets (p = 3.4 × 10⁻⁸) and fewer watchdog restarts (p = 2.0 × 10⁻³⁵) (exact conditional Poisson tests). Compared at the same 5-min resolution, the MAE drops 6 % for temperature, 20 % for solar radiation and 23 % for UV index ([`comparacion_versiones/`](paper/campana_noviembre_2026/resultados/comparacion_versiones/)).
+
+The figures published for Version 1.0 (PDR 95.10 %, 95 watchdog interventions, MTTR 1.0 s) use the article's own method. See the [Version 1.0 repository](https://github.com/Sibajx/davis-sdr-greenhouse).
+
+<p align="center">
+  <img src="paper/campana_noviembre_2026/figuras/PNG/01_Figure_3_Temperature_MultiDay.png" width="49%" alt="Temperature, SDR vs official station, Nov 7-16">
+  <img src="paper/campana_noviembre_2026/figuras/PNG/16_Figure_11_Reliability_Versions.png" width="49%" alt="Reception reliability, Version 1.0 vs Version 2">
+</p>
+
+All 22 figures (PNG and vector PDF): [`paper/campana_noviembre_2026/figuras/`](paper/campana_noviembre_2026/figuras/).
+
+---
+
+## 🔧 What changed from Version 1.0
+
+The variables validated in the Version 1.0 article (temperature, humidity, solar radiation and UV index) decode **identically** in Version 2. All 270,517 frames of the first campaign were re-decoded with both versions; differences are ≤ 0.05, from rounding. Version 2 fixes problems outside those metrics:
+
+* **SDR watchdog:** Version 1.0 restarted the receiver after 30 s without output and cut rtldavis's 135 s synchronization window. That caused most restarts and gaps. Version 2 uses two phases (150 s while synchronizing, 90 s once synchronized) and detects USB loss immediately.
+* **Protocol:** transmitter ID and low-battery bits were read from the wrong bits (a low battery would have discarded every frame). Packet `0xE` is the rain counter, not leaf wetness. Rain rate is computed from the time between bucket tips. Frames that pass the CRC with impossible content are rejected.
+* **CRC accounting:** a patch for rtldavis reports every frame dropped by the CRC. Each 2.5625 s transmission slot is then classified as valid, damaged or missing.
+
+Details and evidence: [`docs/reporte_davis.md`](docs/reporte_davis.md) and the [CHANGELOG](CHANGELOG.md).
+
+---
+
+## 🛠️ Hardware requirements
+* **Single board computer:** Raspberry Pi 5
+* **SDR receiver:** Nooelec NESDR SMArt v5 (RTL2832U / R820T2)
+* **Weather station:** Davis Vantage Pro 2 ISS (US 915 MHz ISM band)
+* **Decoder:** rtldavis 0.15 (lheijst fork) + CRC patch in [`deploy/rtldavis/`](deploy/rtldavis/)
+
+---
+
+## 🧩 Architecture
 
 ```
-davis_v2/
-├── davis_monitor/     receptor: lanza/vigila rtldavis, decodifica, guarda CSV + SQLite, alertas
-├── davis_web/         dashboard web (servidor de la biblioteca estándar + ECharts local)
-├── davis              lanzador: servicios + TUI (davis ayuda)
-├── tests/             64 pruebas (python3 -m unittest discover -s tests -t .)
-├── deploy/            servicios systemd, instaladores, túnel Cloudflare, regla udev,
-│                      rtldavis/ (parche GPL-3 que reporta los CRC)
-├── docs/
-│   ├── GUIA_COMPLETA.md          comandos y funcionamiento de todo el sistema  ← empezar aquí
-│   ├── reporte_davis.md          análisis v1.0 → v2, errores y pruebas en hardware
-│   └── MEJORAS_RECOMENDADAS.md   hoja de ruta
-├── datos/             TODO lo generado (csv/AAAA/MM, db, logs, estado, web…); ver datos/LEEME.md
-└── config.example.json
+davis_monitor/   receiver: runs and supervises rtldavis, decodes, stores CSV + SQLite, Telegram alerts
+davis_web/       web dashboard (Python standard library server + local ECharts)
+davis            launcher: services + text UI
+tests/           80 automated tests (CI on GitHub Actions)
+deploy/          systemd units, installers, Cloudflare Tunnel, udev rule, rtldavis CRC patch
+docs/            full guide, technical report, roadmap (Spanish)
+paper/           Version 2 validation campaign: data, scripts, figures, tables
 ```
 
-- **Receptor:**
-  - Watchdog en dos fases.
-  - Recuperación automática si el dongle se desconecta del USB.
-  - Lluvia acumulada a partir del contador del pluviómetro.
-  - CSV por minuto con promedios, extremos, punto de rocío, VPD, dirección vectorial y calidad de recepción.
-  - SQLite con escritura por lotes.
-  - Alertas por Telegram.
-- **Dashboard:**
-  - Secciones públicas *En vivo* (animado, se actualiza cada minuto), *Histórico* y *Recepción*, un monitor de CRC que dice qué pasó con cada transmisión de la estación (válida, dañada o no llegó; suma 100 %). Avisa y cambia a históricos cuando el sistema está fuera de línea.
-  - Con sesión: *Promediado Davis*, con el método validado del paper (media retrospectiva de 30 min, mínimo 15 muestras) y una variante por integral temporal.
-  - Con sesión: *Descargas* en CSV, TXT y PNG por días u horas. El PNG de cualquier gráfica también exige sesión.
-  - Administración de cuentas con bitácora de actividad.
-- **Sin dependencias externas:** solo Python ≥ 3.9 y su biblioteca estándar. matplotlib es opcional, solo para exportar PNG.
+* **Receiver:**
+  * per-minute CSV (averages, extremes, dew point, VPD, vector wind direction, link quality);
+  * SQLite in WAL mode with batched writes;
+  * daily verified backups.
+* **Dashboard:**
+  * public pages: live readings, history, and a reception/CRC monitor;
+  * with login: Davis-console averaging (30-min retrospective mean, the method validated in the article) and CSV/TXT/PNG export.
+  * Includes accounts, roles and an audit log.
+* **No external dependencies:** Python ≥ 3.9 standard library only. matplotlib is optional, used only for PNG export.
 
-## Inicio rápido
+---
 
+## 🚀 Quick start & reproducibility
 ```bash
-# requisitos: rtldavis (fork lheijst) en el PATH y un dongle RTL-SDR — ver docs/GUIA_COMPLETA.md §11
-./davis                               # con los servicios instalados: los arranca y abre la TUI
-python3 -m unittest discover -s tests -t .
-python3 -m davis_monitor              # interfaz de texto
-sudo bash deploy/instalar_servicio.sh # receptor como servicio
+git clone https://github.com/Sibajx/davis-sdr-greenhouse-v2.git
+cd davis-sdr-greenhouse-v2
 
-python3 -m davis_web admin crear <usuario>
-sudo bash deploy/instalar_web.sh      # dashboard en 127.0.0.1:8090
-bash deploy/configurar_cloudflare.sh davis.tudominio.com   # publicarlo con un túnel de Cloudflare
+# Run the test suite
+python3 -m unittest discover -s tests -t .
+
+# Receiver as a service (needs rtldavis in PATH and an RTL-SDR dongle)
+sudo bash deploy/instalar_servicio.sh
+
+# Dashboard on 127.0.0.1:8090
+python3 -m davis_web admin crear <user>
+sudo bash deploy/instalar_web.sh
 ```
 
-`config.json` (local, no versionado) guarda la configuración de cada estación; parte de `config.example.json`. En la estación actual: `{"pluviometro_activo": false}`, porque el pluviómetro está dañado. Así la lluvia queda vacía en lugar de "0 mm".
+To reproduce the campaign tables and figures, follow [`paper/campana_noviembre_2026/LEEME.md`](paper/campana_noviembre_2026/LEEME.md) (Python ≥ 3.10, pandas, numpy, scipy, matplotlib). Full installation and operation guide: [`docs/GUIA_COMPLETA.md`](docs/GUIA_COMPLETA.md).
 
-## Hardware probado
+---
 
-Raspberry Pi 5 · NooElec NESDR SMArt v5 (RTL2832U/R820T2) · Davis Vantage Pro 2 ISS, banda US 915 MHz · rtldavis 0.15 (lheijst).
+## 📚 How to cite
+If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). For the architecture and the first validation, also cite the Version 1.0 article:
 
-## Cómo citar
+> Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
 
-Cita el artículo asociado (ver [`CITATION.cff`](CITATION.cff) y el [repositorio de la v1.0](https://github.com/Sibajx/davis-sdr-greenhouse)). Si usas específicamente las mejoras de v2, cita también este repositorio.
-
-## Licencia
-
-MIT, los mismos autores que la v1.0 ([`LICENSE`](LICENSE)). Incluye Apache ECharts (Apache 2.0, ver [`NOTICE`](NOTICE)).
+## 📜 License
+MIT, same authors as Version 1.0 — see [LICENSE](LICENSE). Includes Apache ECharts (Apache 2.0, see [NOTICE](NOTICE)).
