@@ -33,7 +33,7 @@
 ### Corregido
 - Tarjetas de VPD y Enlace SDR que parpadeaban como "dato viejo" cada 5 s (`classList.toggle` con `undefined`).
 
-Continúa el historial de [davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (versión 1.0, la del artículo).
+Continúa el historial de [davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (versión 1.0, la del artículo de IJSAMI).
 
 ## 2.0.0 — 2026-11-03
 
