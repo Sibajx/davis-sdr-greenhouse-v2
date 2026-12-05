@@ -1,0 +1,9 @@
+﻿Variable climática,Indicador,rho Spearman,p
+Temperatura,PDR horaria,0.0648,0.3176
+Temperatura,Detecciones falsas/min,0.1057,0.1025
+Humedad,PDR horaria,-0.1954,0.0024
+Humedad,Detecciones falsas/min,0.0356,0.5829
+Radiación,PDR horaria,0.2168,0.0007
+Radiación,Detecciones falsas/min,-0.0353,0.5864
+Viento,PDR horaria,-0.0371,0.5673
+Viento,Detecciones falsas/min,-0.002,0.975
