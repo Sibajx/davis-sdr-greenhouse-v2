@@ -1,0 +1,16 @@
+﻿,valor
+validas,332791.0
+esperadas,336490.0
+danadas,404.0
+sin_rastro,3295.0
+crc_fallos,3569287.0
+crc_ruido,3381925.0
+crc_con_copia,186177.0
+perdidas,3837.0
+invalidas,4.0
+errores_usb,28.0
+reinicios,4.0
+PDR de ranuras (%),98.90071027370799
+Ranuras con trama corrupta (%),0.12006300335819786
+Ranuras vacías (%),0.9792267229338167
+Desvío de frecuencia medio (Hz),2604.216171158655

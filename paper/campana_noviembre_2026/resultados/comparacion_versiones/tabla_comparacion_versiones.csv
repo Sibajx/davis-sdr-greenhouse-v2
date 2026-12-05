@@ -1,0 +1,7 @@
+﻿Variable,Método,"MAE v1 (ago-sep, a 5 min)",IC95 v1,MAE v2 (nov),IC95 v2,Cambio (%),P(v2 mejor)
+Temperatura (°C),instantáneo,0.1638,0.151–0.177,0.154,0.145–0.163,-6.001,0.8936
+Humedad relativa (%),instantáneo,0.4153,0.377–0.456,0.3923,0.364–0.421,-5.5435,0.8216
+Radiación solar (W/m²),instantáneo,30.2019,23.333–37.843,24.0167,19.543–28.827,-20.4797,0.9218
+Radiación solar (W/m²),promedio 30 min,3.9385,2.790–5.214,2.6815,2.032–3.418,-31.9171,0.9628
+Índice UV,instantáneo,0.2581,0.203–0.320,0.199,0.167–0.233,-22.8936,0.9628
+Índice UV,promedio 30 min,0.0563,0.046–0.067,0.0435,0.037–0.050,-22.8429,0.9842

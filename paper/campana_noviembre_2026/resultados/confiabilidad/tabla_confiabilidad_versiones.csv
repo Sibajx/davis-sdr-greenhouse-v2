@@ -1,0 +1,15 @@
+﻿,v2.3 (Aug 29 - Sep 3),v3.2 + rtldavis-crc (Nov 7-16)
+Días analizados,6.0,10.0
+Paquetes recibidos,198462.0,332791.0
+Paquetes esperados,197846.0,331201.0
+PDR (%),98.931,99.087
+Minutos con calidad >= 90 %,98.889,99.562
+Minutos sin ningún paquete,38.0,12.0
+Minutos sin paquetes por día,6.333,1.2
+Racha máx. sin paquetes (min),6.0,3.0
+Reinicios del watchdog,95.0,4.0
+Reinicios por día,15.833,0.4
+MTBF (h) = periodo / reinicios,1.516,60.0
+TBF mediana (min),0.533,1648.617
+p (menos minutos sin ningún paquete en v3.2),,3.4e-08
+p (menos reinicios del watchdog en v3.2),,2.0e-35
