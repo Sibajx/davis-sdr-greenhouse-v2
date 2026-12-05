@@ -58,9 +58,9 @@ Vapour pressure deficit (kPa) 0.011  0.014  0.003 1.000 1.000      1.001 480
 
 === E6 Dirección del viento ===
 Desfases: ago original 61 min, ago corregida 60 min, nov 0 min
-v1.0 original (Aug-Sep): N=277 exacto=56.7% ±1=91.7% sesgo medio=+1.5°
-v1.0 corrected (Aug-Sep): N=279 exacto=77.4% ±1=95.3% sesgo medio=-3.0°
-v2.2 (Nov 7-16): N=458 exacto=78.2% ±1=94.3% sesgo medio=-3.1°
+Version 1 original (Aug-Sep): N=277 exacto=56.7% ±1=91.7% sesgo medio=+1.5°
+Version 1 corrected (Aug-Sep): N=279 exacto=77.4% ±1=95.3% sesgo medio=-3.0°
+Version 2 (Nov 7-16): N=458 exacto=78.2% ±1=94.3% sesgo medio=-3.1°
   -> Figure_E6_Wind_Direction.pdf
 
 Listo: ../figuras_nov_7a16/analisis_extra
