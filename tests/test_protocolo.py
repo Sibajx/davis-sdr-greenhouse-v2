@@ -38,7 +38,7 @@ class TestDecodificar(unittest.TestCase):
             self.assertFalse(l.bateria_baja)
 
     def test_bateria_baja_no_cambia_id(self):
-        # Bug v2.3: con bit de batería (0x08) el ID se calculaba como 4
+        # Bug v1.0: con bit de batería (0x08) el ID se calculaba como 4
         l = p.decodificar(trama(0x88, 5, 0x81, 0x33, 0x39))
         self.assertEqual(l.tx_id, 0)
         self.assertTrue(l.bateria_baja)

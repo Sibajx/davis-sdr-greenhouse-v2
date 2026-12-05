@@ -1,5 +1,5 @@
 """Alertas por Telegram (y, opcional, un webhook JSON genérico) con un único hilo de
-envío, cola, reintentos y vaciado al apagar (en v2.3 el aviso de "apagado" se
+envío, cola, reintentos y vaciado al apagar (en v1.0 el aviso de "apagado" se
 lanzaba en un hilo daemon que moría con el proceso y casi nunca llegaba).
 
 El token del bot nunca va en el repo ni en el log: se lee de config/entorno o de un

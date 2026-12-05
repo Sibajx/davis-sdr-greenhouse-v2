@@ -1,11 +1,11 @@
 """
-Confiabilidad de recepción: v2.3 (campaña ago-sep) vs v3.2 + rtldavis-crc (noviembre).
+Confiabilidad de recepción: v1.0 (campaña ago-sep) vs v2.2 + rtldavis-crc (noviembre).
 
 Fuentes (carpeta datos/ del servicio):
-  db/historico_v23_migrado.db   tabla resumen (paquetes / esperados por minuto) de la v2.3
-  db/eventos_davis.db           tabla resumen y tabla enlace de la v3.2
-  legado_v23/davis_monitor.log  reinicios del watchdog de la v2.3
-  logs/davis_monitor.log        reinicios del watchdog y errores USB de la v3.2
+  db/historico_v23_migrado.db   tabla resumen (paquetes / esperados por minuto) de la v1.0
+  db/eventos_davis.db           tabla resumen y tabla enlace de la v2.2
+  legado_v23/davis_monitor.log  reinicios del watchdog de la v1.0
+  logs/davis_monitor.log        reinicios del watchdog y errores USB de la v2.2
 Las bases se copian a una carpeta temporal antes de abrirlas (la activa está en modo WAL),
 así nunca se modifican los originales.
 
@@ -98,17 +98,17 @@ for nombre, v in VERSIONES.items():
     series[nombre] = (h, (wd - ini).dt.total_seconds() / 86400, v['color'])
 
 t = pd.DataFrame(filas).round(3).astype(object)
-# pruebas de tasas (Poisson, condicional exacta): ¿la v3.2 tiene menos eventos por unidad de tiempo?
+# pruebas de tasas (Poisson, condicional exacta): ¿la v2.2 tiene menos eventos por unidad de tiempo?
 (k1, k2), (d1, d2) = list(filas), [filas[k]['Días analizados'] for k in filas]
 for clave in ['Minutos sin ningún paquete', 'Reinicios del watchdog']:
     x1, x2 = filas[k1][clave], filas[k2][clave]
     p = stats.binomtest(x2, x1 + x2, d2 / (d1 + d2), alternative='less').pvalue
-    t.loc[f'p (menos {clave.lower()} en v3.2)', [k1, k2]] = ['', f'{p:.1e}']
+    t.loc[f'p (menos {clave.lower()} en v2.2)', [k1, k2]] = ['', f'{p:.1e}']
 t.to_csv(os.path.join(SALIDA, 'tabla_confiabilidad_versiones.csv'), encoding='utf-8-sig')
 pd.set_option('display.width', 200)
 print(t.to_string())
 
-# enlace de radio detallado de la v3.2 (tabla 'enlace', solo existe en la versión nueva)
+# enlace de radio detallado de la v2.2 (tabla 'enlace', solo existe en la versión nueva)
 v = VERSIONES[k2]
 c = abrir(v['db'])
 e = pd.read_sql(f"select * from enlace where ts_unix >= strftime('%s','{v['ini']}','utc') "
@@ -121,7 +121,7 @@ en['Ranuras con trama corrupta (%)'] = 100 * en.danadas / en.esperadas
 en['Ranuras vacías (%)'] = 100 * en.sin_rastro / en.esperadas
 en['Desvío de frecuencia medio (Hz)'] = e.error_freq_hz.mean()
 en.to_csv(os.path.join(SALIDA, 'tabla_enlace_v32.csv'), encoding='utf-8-sig', header=['valor'])
-print('\nEnlace v3.2:\n' + en.round(3).to_string())
+print('\nEnlace v2.2:\n' + en.round(3).to_string())
 
 # ---------------- figura ----------------
 estilo(label=16, ticks=13, legend=12)

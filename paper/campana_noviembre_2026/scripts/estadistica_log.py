@@ -57,7 +57,7 @@ while i < len(lineas):
                 sesiones.append({'inicio': ts, 'fin': pd.NaT, 'ultima_linea': ts, 'version': 'unlabelled restart'})
             sesiones[-1]['ultima_linea'] = ts
         if 'INICIO DEL SISTEMA' in msg or 'Iniciando SDR rtldavis - Ganancia' in msg:
-            version = 'v2 (multilevel watchdog)' if 'Ganancia' in msg else 'v1'
+            version = 'v1.0 (multilevel watchdog)' if 'Ganancia' in msg else 'v1.0 (initial)'
             if sesiones and sesiones[-1]['inicio'] >= ts - pd.Timedelta('5s'):
                 sesiones[-1]['version'] = version            # mismo arranque, dos líneas
             else:

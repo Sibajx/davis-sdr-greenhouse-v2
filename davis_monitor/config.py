@@ -1,4 +1,4 @@
-"""Configuración centralizada de davis_monitor v3 (carpeta davis_v2).
+"""Configuración centralizada de davis_monitor v2 (carpeta davis_v2).
 
 Precedencia (mayor a menor):
     1. Variable de entorno DAVIS_<NOMBRE>
@@ -6,7 +6,7 @@ Precedencia (mayor a menor):
        en el directorio de trabajo, o config.json junto al paquete.
     3. Valor por defecto.
 
-Diferencia clave con v2.3: importar este módulo YA NO crea carpetas ni
+Diferencia clave con v1.0: importar este módulo YA NO crea carpetas ni
 configura logging (efectos secundarios al importar = tests que ensucian el
 log de producción). Eso ahora lo hace `preparar_entorno()`, que llama
 __main__ de forma explícita.
@@ -123,7 +123,7 @@ RTLDAVIS_ARGS: str = _valor("rtldavis_args", "-tf US")
 #  * Sincronizando: rtldavis escucha el canal 0 hasta 135 s; la estación pasa
 #    por ese canal una vez cada 51 saltos (~131 s). Hay UNA oportunidad por
 #    arranque: si en 150 s no llegó nada, reintentar es lo más rápido.
-#    (v2.3 mataba el proceso a los 30 s: solo ~23 % de los intentos podían lograrlo.)
+#    (v1.0 mataba el proceso a los 30 s: solo ~23 % de los intentos podían lograrlo.)
 #  * Sincronizado: con ~2 % de pérdida aleatoria, 90 s sin paquetes (~35
 #    seguidos) = sincronía perdida con seguridad; rtldavis tardaría 51
 #    paquetes (~131 s) en darse cuenta solo.

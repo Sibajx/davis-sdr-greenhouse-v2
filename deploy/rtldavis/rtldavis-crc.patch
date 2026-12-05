@@ -33,7 +33,7 @@ diff -ruN a/protocol/protocol.go b/protocol/protocol.go
  		p.freqerrTrChList[tr][ch][p.freqerrTrChPtr[tr][ch]] = freqerr
  		p.freqerrTrChPtr[tr][ch] = (p.freqerrTrChPtr[tr][ch] + 1) % p.maxTrChList
  	}
-+	// davis-sdr v3: report every frame dropped by the CRC so the monitor can
++	// davis-sdr v2: report every frame dropped by the CRC so the monitor can
 +	// track link quality. ok=N is the number of valid frames in the same block
 +	// (ok>0 means a good copy of the transmission was also received).
 +	for _, d := range crcFails {

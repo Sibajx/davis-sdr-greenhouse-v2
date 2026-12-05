@@ -1,9 +1,9 @@
-# davis_monitor v3 — Guía completa: comandos y funcionamiento del sistema
+# davis_monitor v2 — Guía completa: comandos y funcionamiento del sistema
 
 *Estación meteorológica Davis Vantage Pro 2 → RTL-SDR (NooElec) → rtldavis → davis_monitor.
-Proyecto en `~/Escritorio/files/davis_v2`. Versión 3.0.0, noviembre de 2026.*
+Proyecto en `~/Escritorio/files/davis_v2`. Versión 2.0.0, noviembre de 2026.*
 
-Este documento reemplaza a `INSTALACION.md`, `README_MONITOR.md` y `DOCUMENTACION_TECNICA.md` de la v2.3 y retoma lo que sigue siendo válido de ellos. El análisis de errores y la comparación de resultados están en `docs/reporte_davis.md`.
+Este documento reemplaza a `INSTALACION.md`, `README_MONITOR.md` y `DOCUMENTACION_TECNICA.md` de la v1.0 y retoma lo que sigue siendo válido de ellos. El análisis de errores y la comparación de resultados están en `docs/reporte_davis.md`.
 
 ## Índice
 
@@ -77,7 +77,7 @@ davis_v2/
 │   ├── headless.py           bucle sin pantalla (servicio)
 │   ├── tui.py                interfaz de texto (curses)
 │   ├── visor.py              visor de solo lectura
-│   └── migrar.py             re-decodifica la base de la v2.3 con el protocolo corregido
+│   └── migrar.py             re-decodifica la base de la v1.0 con el protocolo corregido
 ├── davis_web/                dashboard web (sección 13)
 ├── tests/                    55 pruebas automáticas
 ├── deploy/
@@ -86,7 +86,7 @@ davis_v2/
 │   └── 99-rtlsdr.rules       permisos del dongle (udev)
 ├── docs/
 │   ├── GUIA_COMPLETA.md      este documento
-│   └── reporte_davis.md      análisis de errores v2.3 → v3 y pruebas en hardware
+│   └── reporte_davis.md      análisis de errores v1.0 → v2 y pruebas en hardware
 ├── datos/                    TODO lo generado (ver sección 6 y datos/LEEME.md)
 ├── config.json               configuración ACTIVA de esta estación
 ├── config.example.json       todas las claves posibles, con sus valores por defecto
@@ -199,7 +199,7 @@ ls datos/csv/2026/11/                               # un CSV por día
 | `python3 -m davis_monitor.basedatos exportar --desde "2026-11-03 18:00" --hasta "2026-11-04 06:00" --salida noche.csv` | Tramas crudas de un rango → `datos/exportaciones/noche.csv` |
 | `python3 -m davis_monitor.basedatos exportar --tipo TEMPERATURE --salida temp.csv` | Solo un tipo de paquete |
 | `python3 -m davis_monitor.basedatos --db datos/db/historico_v23_migrado.db resumen` | Lo mismo, pero sobre el histórico de agosto/septiembre |
-| `python3 -m davis_monitor.migrar` | Re-decodifica la base de la v2.3 (ya está hecho; solo si se borra el resultado) |
+| `python3 -m davis_monitor.migrar` | Re-decodifica la base de la v1.0 (ya está hecho; solo si se borra el resultado) |
 
 Consultas SQL directas (si `sqlite3` no está instalado: `sudo apt install sqlite3`):
 
@@ -304,11 +304,11 @@ Luego: `python3 -m davis_monitor --test-webhook` y `sudo systemctl restart davis
 datos/
 ├── csv/AAAA/MM/historial_davis_AAAA-MM-DD.csv   un archivo por día; > 7 días → .csv.gz
 ├── db/eventos_davis.db                          base activa
-├── db/historico_v23_migrado.db                  agosto-noviembre 2026 (v2.3, re-decodificado)
+├── db/historico_v23_migrado.db                  agosto-noviembre 2026 (v1.0, re-decodificado)
 ├── logs/davis_monitor.log (.1 … .5)             máx. 30 MB, rota solo
 ├── estado/estado.json                           estado en vivo
 ├── exportaciones/                               lo que exportes
-└── legado_v23/                                  copia intacta de los datos de la v2.3
+└── legado_v23/                                  copia intacta de los datos de la v1.0
 ```
 
 ### 6.1 CSV por minuto (`historial_davis_AAAA-MM-DD.csv`)
@@ -358,7 +358,7 @@ Se reescribe cada 5 s de forma atómica. Contiene los valores actuales, `edad_se
 | Hilo | Hace | Por qué separado |
 |---|---|---|
 | `SDR` | Lanza rtldavis y lee su salida línea por línea (bloqueante) | Nunca se pierde ni se retrasa una línea |
-| `MainThread` | `tick()` una vez por segundo: watchdog, CSV, estado.json, heartbeat, alertas, compresión, aviso a systemd | Una sola rutina para la TUI y el servicio (en v2.3 estaba copiada) |
+| `MainThread` | `tick()` una vez por segundo: watchdog, CSV, estado.json, heartbeat, alertas, compresión, aviso a systemd | Una sola rutina para la TUI y el servicio (en v1.0 estaba copiada) |
 | `SQLiteWriter` | Dueño único de la base: recibe filas por cola y las escribe en lotes cada 15 s | El receptor nunca espera al disco; ~240 escrituras/h en la microSD en vez de ~1 400 |
 | `Webhook` | Manda notificaciones con reintentos | La red lenta o caída no frena nada |
 
@@ -381,9 +381,9 @@ Es lo que más afecta la cantidad de datos, así que conviene entenderlo:
 - La estación transmite cada 2.5625 s y **cambia de canal en cada paquete** (51 canales entre 902 y 928 MHz). Para seguirla, rtldavis tiene que saber en qué punto de la secuencia va.
 - Al arrancar, rtldavis escucha **solo el canal 0** (902.4 MHz) hasta 135 s (`Init channels: wait max 135 seconds`), sin imprimir nada. La estación pasa por ese canal una vez cada ~131 s: **hay una sola oportunidad por arranque**. Medido en esta Pi: sincroniza entre 7 y 129 s.
 - Si esa trama se pierde, rtldavis **se queda esperando para siempre**.
-- La v2.3 reiniciaba rtldavis tras 30 s de silencio, o sea, lo mataba antes de su única oportunidad. Así se formaban bucles de reinicio de 2–10 min (65 huecos y 143 min perdidos en 9 días).
+- La v1.0 reiniciaba rtldavis tras 30 s de silencio, o sea, lo mataba antes de su única oportunidad. Así se formaban bucles de reinicio de 2–10 min (65 huecos y 143 min perdidos en 9 días).
 
-v3 usa un watchdog **en dos fases**, basado en paquetes válidos:
+v2 usa un watchdog **en dos fases**, basado en paquetes válidos:
 
 | Fase | Límite | Razón |
 |---|---|---|
@@ -432,7 +432,7 @@ byte:   0          1            2              3     4     5     6   7
 
 Patrón real de esta estación: por cada ciclo llegan ~4 temperaturas, ~4 tasas de lluvia, ~4 contadores de lluvia, ~2 humedades y 1 de UV, solar y ráfaga cada uno. Por eso la humedad se actualiza cada ~25 s y UV/solar/ráfaga cada ~50 s.
 
-**Correcciones respecto a la v2.3** (detalle en `docs/reporte_davis.md`):
+**Correcciones respecto a la v1.0** (detalle en `docs/reporte_davis.md`):
 
 - El ID y la batería se leían de bits equivocados: con batería baja se habría descartado todo.
 - `0xE` es el contador de lluvia, no humedad de hoja. El "13" de hoja era falso.
@@ -479,7 +479,7 @@ Salen en el log (`ALERTA: ...`) siempre, y por Telegram si hay `telegram_env`:
 
 ## 11. Instalación desde cero (otra máquina)
 
-Esto ya está hecho en esta Pi; queda como referencia. Los pasos se adaptaron de la `INSTALACION.md` de la v2.3 (que era para Fedora) a Ubuntu/Raspberry Pi.
+Esto ya está hecho en esta Pi; queda como referencia. Los pasos se adaptaron de la `INSTALACION.md` de la v1.0 (que era para Fedora) a Ubuntu/Raspberry Pi.
 
 ```bash
 # 1. Dependencias
@@ -517,11 +517,11 @@ sudo bash deploy/instalar_servicio.sh            # instala también la regla ude
 |---|---|---|
 | Temperatura, humedad, viento, ráfaga, UV, radiación | Funcionando. Validado contra 270 517 tramas reales y en vivo (98–100 % de recepción) | — |
 | **Pluviómetro** | **Dañado** (contador fijo en `0x80` desde agosto, tasa siempre "seco") | `pluviometro_activo: false`. Al repararlo: ponerlo en `true`, reiniciar el servicio y probar con agua (cada vuelco = +0.2 mm en `--visor`) |
-| Humedad de hoja/suelo | No existe en esta estación (requiere la estación Leaf & Soil de Davis) | El dato de la v2.3 era falso: no usarlo |
+| Humedad de hoja/suelo | No existe en esta estación (requiere la estación Leaf & Soil de Davis) | El dato de la v1.0 era falso: no usarlo |
 | **Dongle NooElec** | Conexión inestable: **60+ desconexiones USB el 03-nov**, `error -71` | Cable corto, puerto USB 2.0 fijo, que no se mueva. Revisar con `journalctl -k --since today \| grep -c "USB disconnect"` |
 | Servicio | Unidad nueva lista en `deploy/` | Instalar con `sudo bash deploy/instalar_servicio.sh` |
 | Notificaciones | Por Telegram (SibajxBot) | Ver sección 5 |
-| Histórico v2.3 | Migrado a `datos/db/historico_v23_migrado.db` | Usar este en vez de la base vieja |
+| Histórico v1.0 | Migrado a `datos/db/historico_v23_migrado.db` | Usar este en vez de la base vieja |
 
 ---
 
@@ -618,7 +618,7 @@ Se respalda **solo, cada día**, sin detener nada. El respaldo usa la API de bac
 | Qué | Dónde |
 |---|---|
 | Base activa, cuentas del dashboard, todos los CSV, `config.json` | `datos/respaldos/AAAA-MM-DD_HHMM/` (un respaldo por día) |
-| Histórico migrado y legado v2.3 (no cambian) | `datos/respaldos/fijos/`, guardados **una sola vez** |
+| Histórico migrado y legado v1.0 (no cambian) | `datos/respaldos/fijos/`, guardados **una sola vez** |
 | Detalle de cada respaldo | `manifiesto.json`: SHA-256, filas por tabla, rango de fechas |
 | Log | `datos/logs/respaldo.log` |
 
@@ -663,7 +663,7 @@ Histórico migrado: `gunzip -c respaldos/fijos/historico_v23_migrado.db.gz > db/
 
 ### Por qué hizo falta un parche en rtldavis
 
-rtldavis comprueba el CRC de cada trama y **descarta en silencio** las que fallan, así que el contador "CRC fail" de v2.3–v3.1 siempre marcaba 0. El parche de `deploy/rtldavis/` (GPL-3.0, como rtldavis) solo agrega una línea de log por cada trama descartada:
+rtldavis comprueba el CRC de cada trama y **descarta en silencio** las que fallan, así que el contador "CRC fail" de v1.0–v2.1 siempre marcaba 0. El parche de `deploy/rtldavis/` (GPL-3.0, como rtldavis) solo agrega una línea de log por cada trama descartada:
 
 ```
 CRC ERROR 8005813339007F04 ok=0     ← ok=N: tramas válidas en el mismo bloque
