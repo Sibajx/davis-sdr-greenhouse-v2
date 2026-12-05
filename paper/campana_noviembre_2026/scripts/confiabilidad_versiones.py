@@ -32,10 +32,10 @@ SALIDA = sys.argv[2] if len(sys.argv) > 2 else '../figuras_nov_7a16/confiabilida
 os.makedirs(SALIDA, exist_ok=True)
 
 VERSIONES = {
-    'Version 1 (v2.3, Aug 29 - Sep 3)': dict(db='db/historico_v23_migrado.db', log='legado_v23/davis_monitor.log',
+    'Version 1 (Aug 29 – Sep 3)': dict(db='db/historico_v23_migrado.db', log='legado_v23/davis_monitor.log',
                                   ini='2026-08-29', fin='2026-09-04', patron=r'Watchdog SDR activado',
                                   color='firebrick'),
-    'Version 2 (v3.2 + crc, Nov 7-16)': dict(db='db/eventos_davis.db', log='logs/davis_monitor.log',
+    'Version 2 (Nov 7–16)': dict(db='db/eventos_davis.db', log='logs/davis_monitor.log',
                                            ini='2026-11-07', fin='2026-11-17', patron=r'Watchdog: reiniciando',
                                            color='darkblue'),
 }
@@ -136,7 +136,7 @@ a1.set_title('(a) Watchdog restarts', fontsize=14, loc='left')
 a1.grid(True, axis='x', linestyle=':', alpha=0.5)
 a2.set_ylabel('Hourly PDR (%)'); a2.set_xlabel('Days since start of campaign')
 a2.set_ylim(80, 101); a2.set_xlim(0, 10)
-a2.set_title('(b) Packet delivery ratio (received / expected packets, hourly)', fontsize=14, loc='left')
+a2.set_title('(b) Packet delivery ratio (received / expected frames, hourly)', fontsize=14, loc='left')
 a2.grid(True, linestyle=':', alpha=0.5); a2.legend(loc='lower right')
 plt.tight_layout()
 plt.savefig(os.path.join(SALIDA, 'Figure_11_Reliability_Versions.pdf'), bbox_inches='tight')
