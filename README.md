@@ -14,7 +14,7 @@ This is the **main repository** of the project. **Version 2** is the system in c
 ---
 
 ## 📄 Manuscript & validation campaign (Version 2)
-* **Status:** new manuscript on Version 2, submitted for publication (separate from the Version 1.0 article)
+* **Manuscript:** *Low-Cost Radio Acquisition of Weather Telemetry for the Control of Solar Greenhouse Dryers*. A new article on Version 2, submitted for publication and separate from the Version 1.0 article
 * **Period:** November 7–16, 2026 (10 full days, 5-min records)
 * **Reference:** official Davis Vantage Pro 2 console archive (WeatherLink, 30 min)
 * **Data, scripts, figures and tables:** [`paper/campana_noviembre_2026/`](paper/campana_noviembre_2026/)
@@ -134,7 +134,7 @@ To reproduce the campaign tables and figures, follow [`paper/campana_noviembre_2
 ## 📚 How to cite
 If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). The Version 2 article is in the submission process; its reference will be added here once published. For the architecture and the first validation, also cite the Version 1.0 article:
 
-> Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
+> Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H. D., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
 
 ## 📜 License
 MIT, same authors as Version 1.0 — see [LICENSE](LICENSE). Includes Apache ECharts (Apache 2.0, see [NOTICE](NOTICE)).
