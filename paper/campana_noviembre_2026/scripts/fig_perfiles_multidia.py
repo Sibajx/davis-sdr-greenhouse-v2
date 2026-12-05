@@ -9,6 +9,9 @@ Genera dos juegos:
   * Figure_3..8_*.pdf             -> tramo continuo más largo (comparable a los 6 días del manuscrito)
   * Figure_3..8_*_FullPeriod.pdf  -> periodo completo de los CSV
 Uso:  py -3.13 fig_perfiles_multidia.py <carpeta_csv_sdr> <carpeta_salida>
+      [--oficial=<download.csv WeatherLink>] [--version="Version 2"]
+  --oficial : superpone en las Figuras 3-5 el archivo oficial de la consola ("Official archive")
+  --version : nombre de la versión del receptor en las leyendas (p. ej. "Version 1" / "Version 2")
 """
 import os
 import sys
@@ -17,7 +20,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.patches import Patch
 
-from comun import cargar_sdr, estilo, formatear_eje_fechas, leer_args, paso_min, recortar, sdr_limpio
+from comun import (cargar_sdr, cargar_weatherlink, estilo, formatear_eje_fechas, leer_args, paso_min,
+                   recortar, sdr_limpio)
 
 estilo()
 sys.stdout.reconfigure(encoding="utf-8")
@@ -25,6 +29,17 @@ POS, OP, DESDE, HASTA = leer_args(sys.argv)          # --desde / --hasta: ventan
 CARPETA = POS[0] if len(POS) > 0 else '../../nuevos'
 SALIDA = POS[1] if len(POS) > 1 else '../figuras'
 os.makedirs(SALIDA, exist_ok=True)
+VERSION = OP.get('version') if isinstance(OP.get('version'), str) else None
+L_RAW = f'{VERSION} (raw)' if VERSION else 'Raw Data'
+L_SUAV = f'{VERSION} (15-min moving average)' if VERSION else '15-min Moving Average'
+
+# archivo oficial de la consola (30 min), mismas unidades que el SDR
+OFI = None
+if isinstance(OP.get('oficial'), str):
+    _wl = cargar_weatherlink(OP['oficial'])
+    OFI = pd.DataFrame({'Temp_C': _wl.Temp_C_Wifi.values, 'Humedad_%': _wl['Out Hum'].values},
+                       index=_wl.Datetime)
+    print(f'Archivo oficial: {len(OFI)} registros')
 
 df, archivos = cargar_sdr(CARPETA)
 if DESDE is not None or HASTA is not None:
@@ -76,11 +91,21 @@ def sombrear(ax, a, b):
     return ([P_OFF] if 'off' in usados else []) + ([P_FROZ] if 'froz' in usados else [])
 
 
+def oficial(ax, col, a, b, label='Official archive (30 min)'):
+    """Puntos del archivo oficial de la consola, solo para temperatura y humedad (Figuras 3-5)."""
+    if OFI is None or col not in OFI:
+        return []
+    o = OFI.loc[a:b, col]
+    return ax.plot(o.index, o.values, ls='none', marker='o', ms=3.5, mfc='white', mec='black',
+                   mew=0.8, label=label, zorder=5)
+
+
 def perfil(g, s, a, b, sufijo, col, ylabel, c_raw, c_suav, archivo, ylim=None, loc='best', alpha=0.6):
     fig, ax = plt.subplots(figsize=(14, 6))
     extra = sombrear(ax, a, b)
-    ax.plot(g.index, g[col], label='Raw Data', color=c_raw, lw=1, alpha=alpha)
-    ax.plot(s.index, s[col], label='15-min Moving Average', color=c_suav, lw=2.5)
+    ax.plot(g.index, g[col], label=L_RAW, color=c_raw, lw=1, alpha=alpha)
+    ax.plot(s.index, s[col], label=L_SUAV, color=c_suav, lw=2.5)
+    oficial(ax, col, a, b)
     ax.set_xlabel('Date and Time'); ax.set_ylabel(ylabel); ax.set_xlim(a, b)
     if ylim: ax.set_ylim(*ylim)
     ax.grid(True, linestyle='--', alpha=0.5)
@@ -96,17 +121,21 @@ def doble(g, s, a, b, sufijo, c1, c2, lab1, lab2, raw1, raw2, s1, s2, archivo, l
     extra = sombrear(ax1, a, b)
     ax1.set_xlabel('Date and Time'); ax1.set_ylabel(lab1, color=s1); ax1.set_xlim(a, b)
     ax1.plot(g.index, g[c1], color=raw1, lw=1, alpha=0.5)
-    l1 = ax1.plot(s.index, s[c1], color=s1, lw=2.5, label=lab1)
+    pre = f'{VERSION}: ' if VERSION else ''
+    l1 = ax1.plot(s.index, s[c1], color=s1, lw=2.5, label=pre + lab1)
+    o1 = oficial(ax1, c1, a, b)
     ax1.tick_params(axis='y', labelcolor=s1); ax1.grid(True, linestyle='--', alpha=0.5)
     if lim1: ax1.set_ylim(*lim1)
     ax2 = ax1.twinx()
     ax2.set_ylabel(lab2, color=s2)
     ax2.plot(g.index, g[c2], color=raw2, lw=1, alpha=0.5)
-    l2 = ax2.plot(s.index, s[c2], color=s2, lw=2.5, label=lab2)
+    l2 = ax2.plot(s.index, s[c2], color=s2, lw=2.5, label=pre + lab2)
+    oficial(ax2, c2, a, b)
     ax2.tick_params(axis='y', labelcolor=s2)
     if lim2: ax2.set_ylim(*lim2)
-    hs = l1 + l2 + extra
-    ax1.legend(hs, [h.get_label() for h in hs], loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=len(hs))
+    hs = l1 + l2 + o1 + extra
+    ncol = len(hs) if len(hs) <= 3 else 2
+    ax1.legend(hs, [h.get_label() for h in hs], loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=ncol)
     formatear_eje_fechas(ax1, fig, (b - a).total_seconds() / 86400)
     fig.tight_layout(); fig.savefig(os.path.join(SALIDA, archivo + sufijo + '.pdf'), bbox_inches='tight')
     plt.close(fig); print(' ->', archivo + sufijo + '.pdf')

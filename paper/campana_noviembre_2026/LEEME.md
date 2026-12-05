@@ -15,6 +15,7 @@ the commands below with Python ≥ 3.10, pandas, numpy, scipy and matplotlib.*
 | `scripts/` | Scripts de análisis (Python). |
 | `resultados/` | Tablas CSV y figuras PDF que generan los scripts para la ventana 7–16 nov. |
 | `figuras/` | Todas las figuras de la campaña en PNG y PDF vectorial. |
+| `documento/` | Documento resumen de la campaña (PDF, en español). |
 
 Ventana analizada: solo días completos, **2026-11-07 00:05 → 2026-11-17 00:00** (10 días).
 
@@ -24,7 +25,7 @@ Ventana analizada: solo días completos, **2026-11-07 00:05 → 2026-11-17 00:00
 cd scripts
 set W=--desde=2026-11-07 00:05
 set H=--hasta=2026-11-17 00:00
-py fig_perfiles_multidia.py ..\datos\sdr_5min ..\resultados "%W%" "%H%"
+py fig_perfiles_multidia.py ..\datos\sdr_5min ..\resultados "%W%" "%H%" "--oficial=..\datos\oficial\weatherlink_2026-11-01_a_23.csv" "--version=Version 2"
 py disponibilidad.py ..\datos\sdr_5min ..\resultados "%W%" "%H%"
 py correlacion_oficial.py ..\datos\sdr_5min ..\datos\oficial\weatherlink_2026-11-01_a_23.csv ..\resultados\correlacion --filtrar "%W%" "%H%"
 py mttr_log.py ..\datos\log\davis_monitor_2026-11-06_a_17.log
