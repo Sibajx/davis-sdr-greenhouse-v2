@@ -1,8 +1,9 @@
 cff-version: 1.2.0
 message: >-
-  Esta es la versión 2 del software del proyecto davis-sdr-greenhouse.
-  Si usas este software, cita el artículo asociado (preferred-citation) y el
-  repositorio original, donde están el manuscrito y los datos del paper.
+  Esta es la Version 2 del software del proyecto davis-sdr-greenhouse.
+  Si usas este software, cita este repositorio. El artículo de la Version 2 está
+  en proceso de envío; su referencia se agregará al publicarse. Para la
+  arquitectura y la primera validación, cita también el artículo de la Version 1.0.
 title: "davis-sdr-greenhouse v2: receptor Davis Vantage Pro 2 vía RTL-SDR con dashboard web"
 type: software
 version: "2.2.0"
@@ -30,20 +31,20 @@ references:
     repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse"
     authors:
       - name: "Juárez-Rosales, Ramírez-Sibaja, Cruz-Martínez, Nicolas-Bautista, Sánchez-Domínguez, Hernández-Flores"
-preferred-citation:
-  type: article
-  title: "A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems"
-  authors:
-    - family-names: "Juárez-Rosales"
-      given-names: "Mario U."
-    - family-names: "Ramírez-Sibaja"
-      given-names: "Alexis"
-    - family-names: "Cruz-Martínez"
-      given-names: "María S."
-    - family-names: "Nicolas-Bautista"
-      given-names: "Hariel"
-    - family-names: "Sánchez-Domínguez"
-      given-names: "Diego"
-    - family-names: "Hernández-Flores"
-      given-names: "Omar A."
-  journal: "International Journal of Sustainable Agricultural Management and Informatics"
+  - type: article
+    notes: "Artículo de la Version 1.0."
+    title: "A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems"
+    authors:
+      - family-names: "Juárez-Rosales"
+        given-names: "Mario U."
+      - family-names: "Ramírez-Sibaja"
+        given-names: "Alexis"
+      - family-names: "Cruz-Martínez"
+        given-names: "María S."
+      - family-names: "Nicolas-Bautista"
+        given-names: "Hariel"
+      - family-names: "Sánchez-Domínguez"
+        given-names: "Diego"
+      - family-names: "Hernández-Flores"
+        given-names: "Omar A."
+    journal: "International Journal of Sustainable Agricultural Management and Informatics"

@@ -106,7 +106,7 @@ VARS = [('Temperature (°C)', 'Temp_C_Wifi', 'Temp_C', 'darkred'),
         ('Relative Humidity (%)', 'Out Hum', 'Humedad_%', 'darkblue'),
         ('Solar Radiation (W/m²)', 'Solar Rad.', 'Radiacion_W_m2', 'darkorange'),
         ('UV Index (UVI)', 'UV Index', 'Indice_UV', 'indigo')]
-# Nombres que se ven en las figuras (nomenclatura del artículo SJST). Los de VARS se conservan
+# Nombres que se ven en las figuras (nomenclatura del manuscrito). Los de VARS se conservan
 # en las tablas CSV para que comparar_versiones.py siga empatando v1 y v2.
 TITULO = {'Solar Radiation (W/m²)': 'Solar Irradiance (W m$^{-2}$)'}
 DEC = {'Temperature (°C)': (3, 2), 'Relative Humidity (%)': (3, 2),      # decimales (sesgo, LoA)
