@@ -6,7 +6,7 @@ from comun import cargar_sdr, sdr_limpio
 sys.stdout.reconfigure(encoding='utf-8')
 LOG, CSV, OUT = '../../nuevos/davis_monitor.log', '../../nuevos', '../figuras/tabla_fases_junio.csv'
 FASES = {'Fase A: 11-18 jun (v1, continua)': ('2026-06-11 11:38', '2026-06-18 15:00'),
-         'Fase B: 23-25 jun (v2, watchdog multinivel)': ('2026-06-23 13:46', '2026-06-25 11:22')}
+         'Fase B: 23-25 jun (v1.0, watchdog multinivel)': ('2026-06-23 13:46', '2026-06-25 11:22')}
 rx = re.compile(r'^(\S+ \S+),\d+ \[WARNING\] MainThread: Watchdog (Nivel [\d.]+|SDR activado)')
 ev = pd.Series(sorted(pd.Timestamp(m.group(1)) for l in open(LOG, encoding='utf-8', errors='ignore')
                       if (m := rx.match(l))))

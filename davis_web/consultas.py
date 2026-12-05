@@ -2,7 +2,7 @@
 el servidor web nunca puede bloquear ni modificar lo que escribe el receptor.
 
 Fuentes, en orden: la base activa (datos/db/eventos_davis.db) y el histórico
-migrado de la v2.3 (datos/db/historico_v23_migrado.db). Se consultan las dos
+migrado de la v1.0 (datos/db/historico_v23_migrado.db). Se consultan las dos
 y se unen por tiempo, así el histórico se ve continuo.
 """
 import json
@@ -305,7 +305,7 @@ def enlace(desde: float, hasta: float, resolucion: Optional[int] = None) -> dict
     dañadas de una transmisión que sí llegó, las inválidas y las de otro transmisor
     son DESCARTES CORRECTOS: no cuestan datos.
 
-    Antes de la tabla `enlace` (receptor < 3.2) solo hay válidas/esperadas
+    Antes de la tabla `enlace` (receptor < 2.2) solo hay válidas/esperadas
     (tabla `resumen`): esos intervalos no tienen desglose (null).
     """
     res = resolucion if resolucion in RESOLUCIONES else resolucion_auto(hasta - desde, 600)
