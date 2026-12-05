@@ -32,10 +32,10 @@ SALIDA = sys.argv[2] if len(sys.argv) > 2 else '../figuras_nov_7a16/confiabilida
 os.makedirs(SALIDA, exist_ok=True)
 
 VERSIONES = {
-    'v2.3 (Aug 29 - Sep 3)': dict(db='db/historico_v23_migrado.db', log='legado_v23/davis_monitor.log',
+    'Version 1 (v2.3, Aug 29 - Sep 3)': dict(db='db/historico_v23_migrado.db', log='legado_v23/davis_monitor.log',
                                   ini='2026-08-29', fin='2026-09-04', patron=r'Watchdog SDR activado',
                                   color='firebrick'),
-    'v3.2 + rtldavis-crc (Nov 7-16)': dict(db='db/eventos_davis.db', log='logs/davis_monitor.log',
+    'Version 2 (v3.2 + crc, Nov 7-16)': dict(db='db/eventos_davis.db', log='logs/davis_monitor.log',
                                            ini='2026-11-07', fin='2026-11-17', patron=r'Watchdog: reiniciando',
                                            color='darkblue'),
 }
