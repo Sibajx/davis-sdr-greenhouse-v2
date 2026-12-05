@@ -11,10 +11,10 @@ date-released: "2026-11-03"
 license: MIT
 repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse-v2"
 authors:
-  - family-names: "Juárez-Rosales"
-    given-names: "Mario U."
   - family-names: "Ramírez-Sibaja"
     given-names: "Alexis"
+  - family-names: "Juárez-Rosales"
+    given-names: "Mario U."
   - family-names: "Cruz-Martínez"
     given-names: "María S."
   - family-names: "Nicolas-Bautista"
