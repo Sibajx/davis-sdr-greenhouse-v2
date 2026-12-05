@@ -106,6 +106,21 @@ VARS = [('Temperature (°C)', 'Temp_C_Wifi', 'Temp_C', 'darkred'),
         ('Relative Humidity (%)', 'Out Hum', 'Humedad_%', 'darkblue'),
         ('Solar Radiation (W/m²)', 'Solar Rad.', 'Radiacion_W_m2', 'darkorange'),
         ('UV Index (UVI)', 'UV Index', 'Indice_UV', 'indigo')]
+# Nombres que se ven en las figuras (nomenclatura del artículo SJST). Los de VARS se conservan
+# en las tablas CSV para que comparar_versiones.py siga empatando v1 y v2.
+TITULO = {'Solar Radiation (W/m²)': 'Solar Irradiance (W m$^{-2}$)'}
+DEC = {'Temperature (°C)': (3, 2), 'Relative Humidity (%)': (3, 2),      # decimales (sesgo, LoA)
+       'Solar Radiation (W/m²)': (2, 0), 'UV Index (UVI)': (3, 2)}
+REC = 'Receiver'                  # el SDR propio
+OFI_L = 'Official archive'        # archivo de 30 min de la consola (WeatherLink)
+VER = _op.get('version') if isinstance(_op.get('version'), str) else REC   # p. ej. "Version 2"
+
+
+def titulo(nombre):
+    """'Solar Radiation (W/m²)' -> 'Solar Irradiance (W m$^{-2}$)', también con sufijos como ', 30-min average'."""
+    for viejo, nuevo in TITULO.items():
+        nombre = nombre.replace(viejo.split(' (')[0], nuevo.split(' (')[0]).replace('W/m²', 'W m$^{-2}$')
+    return nombre
 
 # ============================================================================
 # TABLAS
@@ -146,27 +161,28 @@ def scatter_panel(ax, x, y, title, color):
     rng = [lo - mg, hi + mg]
     ax.plot(rng, rng, 'k--', lw=1.5, label='1:1 Line')
     ax.plot(rng, m['pendiente'] * np.array(rng) + m['intercepto'], color='black', lw=1.8, alpha=0.8,
-            label='SDR~Davis regression')
+            label='Regression')
     ax.set_xlim(rng); ax.set_ylim(rng)
     corta = title.split(',')[0].split(' (')[0]
-    ax.set_xlabel(f'{corta} — Davis (Commercial)'); ax.set_ylabel(f'{corta} — SDR')
+    ax.set_xlabel(f'{titulo(corta)} — Official'); ax.set_ylabel(f'{titulo(corta)} — {REC}')
     ax.grid(True, linestyle=':', alpha=0.5)
     ax.text(0.05, 0.95, f"$r$ = {m['r']:.3f}\n$R^2$ = {m['R2']:.3f}\nslope = {m['pendiente']:.3f}\n"
                         f"intercept = {m['intercepto']:.2f}", transform=ax.transAxes, fontsize=11, va='top',
             bbox=dict(boxstyle='round', facecolor='white', alpha=0.85))
-    ax.legend(loc='lower right', fontsize=9); ax.set_title(title, fontsize=13)
+    ax.legend(loc='lower right', fontsize=9); ax.set_title(titulo(title), fontsize=13)
 
 
 def ba_panel(ax, davis, sdr_, title, color):
     m = metricas(davis, sdr_)
+    db, dl = next((v for k, v in DEC.items() if title.startswith(k.split(' (')[0])), (3, 3))
     media = (np.asarray(davis) + np.asarray(sdr_)) / 2; dif = np.asarray(sdr_) - np.asarray(davis)
     ax.scatter(media, dif, s=10, alpha=0.35, color=color, edgecolor='none')
-    ax.axhline(m['Bias'], color='black', lw=1.8, label=f"Bias = {m['Bias']:.3f}")
-    ax.axhline(m['LoA_sup'], color='firebrick', ls='--', lw=1.4, label=f"Upper LoA = {m['LoA_sup']:.3f}")
-    ax.axhline(m['LoA_inf'], color='firebrick', ls='--', lw=1.4, label=f"Lower LoA = {m['LoA_inf']:.3f}")
-    ax.set_xlabel(f"Mean (Davis, SDR) — {title.split(',')[0].split(' (')[0]}", fontsize=13)
-    ax.set_ylabel('Difference (SDR $-$ Davis)'); ax.grid(True, linestyle=':', alpha=0.5)
-    ax.legend(loc='upper right', fontsize=9); ax.set_title(title, fontsize=13)
+    ax.axhline(m['Bias'], color='black', lw=1.8, label=f"Bias = {m['Bias']:.{db}f}")
+    ax.axhline(m['LoA_sup'], color='firebrick', ls='--', lw=1.4, label=f"Upper LoA = {m['LoA_sup']:.{dl}f}")
+    ax.axhline(m['LoA_inf'], color='firebrick', ls='--', lw=1.4, label=f"Lower LoA = {m['LoA_inf']:.{dl}f}")
+    ax.set_xlabel(f"Mean ({REC}, Official) — {titulo(title.split(',')[0]).split(' (')[0]}", fontsize=13)
+    ax.set_ylabel(f'Difference ({REC} $-$ Official)'); ax.grid(True, linestyle=':', alpha=0.5)
+    ax.legend(loc='upper right', fontsize=9); ax.set_title(titulo(title), fontsize=13)
 
 
 def cuatro(panel, archivo, promediado):
@@ -193,7 +209,7 @@ _nan = _g.isna()
 _b = (_nan != _nan.shift()).cumsum()
 SIN_SDR = [(t.index[0], t.index[-1]) for _, t in _g[_nan].groupby(_b[_nan])
            if (t.index[-1] - t.index[0]) >= pd.Timedelta('30min')]
-P_SIN = Patch(facecolor='0.88', edgecolor='none', label='No SDR data')
+P_SIN = Patch(facecolor='0.88', edgecolor='none', label='No receiver data')
 
 
 def sombrear_sin_sdr(ax):
@@ -215,11 +231,11 @@ for archivo, pares in [('Supplementary_S1_Validation_Temp_Humidity_MultiDay.pdf'
         extra = sombrear_sin_sdr(ax)
         # serie completa de la oficial (debajo); el SDR (encima) queda en NaN donde no hubo par
         serie = izq[['Datetime', cw]].merge(inst[['Datetime', cs]], on='Datetime', how='left')
-        ax.plot(serie.Datetime, serie[cw], label='Commercial WiFiLogger', color='dimgray', ls='--', lw=1.5,
+        ax.plot(serie.Datetime, serie[cw], label=f'{OFI_L} ({VENTANA} min)', color='dimgray', ls='--', lw=1.5,
                 marker='o', ms=3, zorder=2)
-        ax.plot(serie.Datetime, serie[cs], label='SDR Edge Architecture (Proposed)', color=color, lw=2.2,
+        ax.plot(serie.Datetime, serie[cs], label=f'{VER}', color=color, lw=2.2,
                 alpha=0.85, zorder=3)
-        ax.set_ylabel(nombre); ax.grid(True, linestyle=':', alpha=0.6); leyenda(ax, extra, loc='best')
+        ax.set_ylabel(titulo(nombre)); ax.grid(True, linestyle=':', alpha=0.6); leyenda(ax, extra, loc='best')
     axs[1].set_xlabel('Date and Time'); eje_fechas(axs[1], fig)
     guardar(fig, archivo)
 
@@ -231,12 +247,12 @@ for ax, (nombre, cw, cs, color), claro in zip(axs, VARS[2:], ['lightsalmon', 'th
          .resample(f'{PASO:.0f}min').mean())
     sa = izq[['Datetime']].merge(avg[['Datetime', cs + '_avg']], on='Datetime', how='left')
     extra = sombrear_sin_sdr(ax)
-    ax.plot(s.index, s, color=claro, lw=1.0, alpha=0.6, label='Instantaneous SDR (raw)', zorder=1)
+    ax.plot(s.index, s, color=claro, lw=1.0, alpha=0.6, label=f'{VER}: instantaneous', zorder=1)
     ax.plot(wl.Datetime, wl[cw], color='dimgray', ls='--', lw=1.3, marker='o', ms=2.5,
-            label='Commercial WiFiLogger', zorder=2)
+            label=f'{OFI_L} ({VENTANA} min)', zorder=2)
     ax.plot(sa.Datetime, sa[cs + '_avg'], color=color, lw=2.2, alpha=0.9,
-            label=f'{VENTANA}-min averaged SDR (Davis method)', zorder=3)
-    ax.set_ylabel(nombre); ax.grid(True, linestyle=':', alpha=0.5)
+            label=f'{VER}: {VENTANA}-min average (console method)', zorder=3)
+    ax.set_ylabel(titulo(nombre)); ax.grid(True, linestyle=':', alpha=0.5)
     leyenda(ax, extra, loc='upper right', fontsize=10)
 axs[1].set_xlabel('Date and Time'); eje_fechas(axs[1], fig)
 guardar(fig, 'Supplementary_S6_Davis_Averaging_Validation.pdf')
@@ -285,7 +301,7 @@ estilo(label=16, ticks=13, legend=12)
 fig, ax = plt.subplots(figsize=(9, 4.5))
 ax.plot(CURVA.index, CURVA.values, color='darkred', lw=2)
 ax.axvline(desfase, color='black', ls='--', lw=1.4, label=f'Minimum: {desfase:+d} min (MSE = {CURVA[desfase]:.4f} °C²)')
-ax.set_xlabel('Time shift applied to SDR (min)'); ax.set_ylabel('Temperature MSE (°C²)')
+ax.set_xlabel(f'Time shift applied to {REC.lower()} series (min)'); ax.set_ylabel('Temperature MSE (°C²)')
 ax.grid(True, linestyle=':', alpha=0.5); ax.legend(loc='upper center')
 guardar(fig, 'Supplementary_S8_Clock_Offset_Curve.pdf')
 print(f'\nListo: resultados en {SALIDA}')
