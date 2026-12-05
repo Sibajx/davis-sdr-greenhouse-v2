@@ -24,7 +24,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ---
-Note: this MIT license covers the CODE in this repository (src/, scripts/).
-The paper manuscript (paper/IJSAMI.pdf) and its figures are subject to the
-journal's copyright terms (Inderscience Enterprises Ltd.) and are included
-only as reference.
+Note: this MIT license covers the CODE in this repository. The Version 1.0
+article (IJSAMI, Inderscience Enterprises Ltd.) is not included here; it is in
+https://github.com/Sibajx/davis-sdr-greenhouse under the journal's copyright
+terms.

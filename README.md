@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.2.0-informational.svg)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-%E2%89%A53.9_stdlib_only-blue.svg)](pyproject.toml)
+[![Paper](https://img.shields.io/badge/Paper_(Version_2)-manuscript_submitted-orange.svg)](paper/campana_noviembre_2026/)
 [![Version 1.0](https://img.shields.io/badge/Version_1.0-IJSAMI_Vol._20,_2026-lightgrey.svg)](https://github.com/Sibajx/davis-sdr-greenhouse)
 
 A low-cost SDR edge receiver that decodes the 915 MHz radio telemetry of a Davis Vantage Pro 2 weather station on a Raspberry Pi 5. It stores the data locally and serves it through a real-time web dashboard for monitoring a greenhouse drying system.
@@ -12,12 +13,13 @@ This is the **main repository** of the project. **Version 2** is the system in c
 
 ---
 
-## 📄 Validation campaign (Version 2)
+## 📄 Manuscript & validation campaign (Version 2)
+* **Manuscript:** *Low-Cost Radio Acquisition of Weather Telemetry for the Control of Solar Greenhouse Dryers*. A new article on Version 2, submitted for publication and separate from the Version 1.0 article
 * **Period:** November 7–16, 2026 (10 full days, 5-min records)
 * **Reference:** official Davis Vantage Pro 2 console archive (WeatherLink, 30 min)
 * **Data, scripts, figures and tables:** [`paper/campana_noviembre_2026/`](paper/campana_noviembre_2026/)
 * **Campaign summary (PDF, Spanish):** [`documento/resumen_campana_noviembre.pdf`](paper/campana_noviembre_2026/documento/resumen_campana_noviembre.pdf)
-* **Version 1.0 article:** *A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems*, IJSAMI Vol. 20, 2026 (see [Version 1.0](https://github.com/Sibajx/davis-sdr-greenhouse))
+* **Previous article (Version 1.0):** *A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems*, IJSAMI Vol. 20, 2026 (see [Version 1.0](https://github.com/Sibajx/davis-sdr-greenhouse))
 
 ---
 
@@ -54,7 +56,7 @@ Both versions measured with the same method, over the internal per-minute record
 
 Version 2 has fewer minutes without packets (p = 3.4 × 10⁻⁸) and fewer watchdog restarts (p = 2.0 × 10⁻³⁵) (exact conditional Poisson tests). Compared at the same 5-min resolution, the MAE drops 6 % for temperature, 20 % for solar radiation and 23 % for UV index ([`comparacion_versiones/`](paper/campana_noviembre_2026/resultados/comparacion_versiones/)).
 
-The figures published for Version 1.0 (PDR 95.10 %, 95 watchdog interventions, MTTR 1.0 s) use the article's own method. See the [Version 1.0 repository](https://github.com/Sibajx/davis-sdr-greenhouse).
+The figures published for Version 1.0 (PDR 95.10 %, 95 watchdog interventions, MTTR 1.0 s) use that article's own method. See the [Version 1.0 repository](https://github.com/Sibajx/davis-sdr-greenhouse).
 
 <p align="center">
   <img src="paper/campana_noviembre_2026/figuras/PNG/01_Figure_3_Temperature_MultiDay.png" width="49%" alt="Temperature, SDR vs official station, Nov 7-16">
@@ -103,7 +105,7 @@ paper/           Version 2 validation campaign: data, scripts, figures, tables
   * daily verified backups.
 * **Dashboard:**
   * public pages: live readings, history, and a reception/CRC monitor;
-  * with login: Davis-console averaging (30-min retrospective mean, the method validated in the article) and CSV/TXT/PNG export.
+  * with login: Davis-console averaging (30-min retrospective mean, the method validated in the Version 1.0 article) and CSV/TXT/PNG export.
   * Includes accounts, roles and an audit log.
 * **No external dependencies:** Python ≥ 3.9 standard library only. matplotlib is optional, used only for PNG export.
 
@@ -130,9 +132,9 @@ To reproduce the campaign tables and figures, follow [`paper/campana_noviembre_2
 ---
 
 ## 📚 How to cite
-If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). For the architecture and the first validation, also cite the Version 1.0 article:
+If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). The Version 2 article is in the submission process; its reference will be added here once published. For the architecture and the first validation, also cite the Version 1.0 article:
 
-> Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
+> Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H. D., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
 
 ## 📜 License
 MIT, same authors as Version 1.0 — see [LICENSE](LICENSE). Includes Apache ECharts (Apache 2.0, see [NOTICE](NOTICE)).
