@@ -379,9 +379,9 @@ da_corr = rm.loc[rm.viento_prom_kmh > 0, 'viento_dir_prom'].dropna()
 print(f'Desfases: ago original {DES_AGO} min, ago corregida {DES_MIG} min, nov {DES_NOV} min')
 
 res6, difs = [], {}
-for ofi, serie, nom in [(oficial_ago, da_orig, 'v1.0 original (Aug-Sep)'),
-                        (oficial_ago, da_corr, 'v1.0 corrected (Aug-Sep)'),
-                        (oficial_nov, dn, 'v2.2 (Nov 7-16)')]:
+for ofi, serie, nom in [(oficial_ago, da_orig, 'Version 1 original (Aug-Sep)'),
+                        (oficial_ago, da_corr, 'Version 1 corrected (Aug-Sep)'),
+                        (oficial_nov, dn, 'Version 2 (Nov 7-16)')]:
     r_, d_ = comparar(ofi, serie, nom)
     res6.append(r_); difs[nom] = d_
 t6 = pd.DataFrame(res6)
