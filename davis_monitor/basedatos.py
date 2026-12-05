@@ -268,7 +268,7 @@ def calidad(ruta_db: str, dias: float = 7, periodo: float = 2.5625) -> dict:
 
 def _main_cli() -> None:
     from . import config
-    p = argparse.ArgumentParser(description="Consulta/exporta la base de davis_monitor v3")
+    p = argparse.ArgumentParser(description="Consulta/exporta la base de davis_monitor v2")
     p.add_argument("--db", default=config.ARCHIVO_DB)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("resumen")

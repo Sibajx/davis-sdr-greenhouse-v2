@@ -111,7 +111,7 @@ def _fijos(manifiesto: Dict) -> None:
             logger.info("Histórico migrado respaldado (fijo)")
     if os.path.isdir(r.legado) and not os.path.isfile(os.path.join(d, "legado_v23.tar.gz")):
         reg["legado"] = _tar(r.legado, os.path.join(d, "legado_v23.tar.gz"), "legado_v23")
-        logger.info("Legado v2.3 respaldado (fijo)")
+        logger.info("Legado v1.0 respaldado (fijo)")
     with open(reg_path, "w") as f:
         json.dump(reg, f, indent=1)
     manifiesto["fijos"] = {k: {"archivo": v.get("archivo"), "sha256": v.get("sha256")} for k, v in reg.items()}

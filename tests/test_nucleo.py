@@ -164,7 +164,7 @@ class TestTick(unittest.TestCase):
         n.proc = mock.Mock(); n.proc.poll.return_value = None
         n.sdr.inicio_proceso = 1000.0
         with mock.patch.object(n, "forzar_reinicio_sdr") as f:
-            n.tick(1000.0 + 120)   # sincronizando 120 s: NO se toca (v2.3 lo mataba a los 30 s)
+            n.tick(1000.0 + 120)   # sincronizando 120 s: NO se toca (v1.0 lo mataba a los 30 s)
             f.assert_not_called()
             n.tick(1000.0 + config.WATCHDOG_SYNC_SEG + 1)
             f.assert_called_once()

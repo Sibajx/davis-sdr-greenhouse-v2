@@ -6,12 +6,12 @@ Todo lo que genera el programa vive dentro del proyecto, en `datos/`:
     ├── csv/AAAA/MM/historial_davis_AAAA-MM-DD.csv   resumen por minuto (uno por día;
     │                                                 los viejos se comprimen a .csv.gz ahí mismo)
     ├── db/eventos_davis.db                          SQLite: tramas + resumen (base activa)
-    ├── db/historico_v23_migrado.db                  histórico de v2.3 re-decodificado
+    ├── db/historico_v23_migrado.db                  histórico de v1.0 re-decodificado
     ├── logs/davis_monitor.log(.1 … .5)              log rotativo
     ├── estado/estado.json                           último estado en vivo (cada 5 s)
     ├── exportaciones/                               salidas de `basedatos exportar`
     ├── web/usuarios.db                              cuentas, sesiones y auditoría del dashboard
-    └── legado_v23/                                  copia de los datos originales de v2.3
+    └── legado_v23/                                  copia de los datos originales de v1.0
 
 Ningún otro módulo arma rutas a mano: todos piden aquí.
 """

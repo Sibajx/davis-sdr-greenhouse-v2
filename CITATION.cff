@@ -1,14 +1,14 @@
 cff-version: 1.2.0
 message: >-
-  Esta es la versión 3 del software del proyecto davis-sdr-greenhouse.
+  Esta es la versión 2 del software del proyecto davis-sdr-greenhouse.
   Si usas este software, cita el artículo asociado (preferred-citation) y el
   repositorio original, donde están el manuscrito y los datos del paper.
-title: "davis-sdr-greenhouse v3: receptor Davis Vantage Pro 2 vía RTL-SDR con dashboard web"
+title: "davis-sdr-greenhouse v2: receptor Davis Vantage Pro 2 vía RTL-SDR con dashboard web"
 type: software
-version: "3.2.0"
+version: "2.2.0"
 date-released: "2026-11-03"
 license: MIT
-repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse-v3"
+repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse-v2"
 authors:
   - family-names: "Juárez-Rosales"
     given-names: "Mario U."
@@ -25,7 +25,7 @@ authors:
     email: "ohernandez.ciencias@uabjo.mx"
 references:
   - type: software
-    title: "davis-sdr-greenhouse (v2.3, versión del artículo)"
+    title: "davis-sdr-greenhouse (v1.0, versión del artículo)"
     url: "https://github.com/Sibajx/davis-sdr-greenhouse"
     repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse"
     authors:

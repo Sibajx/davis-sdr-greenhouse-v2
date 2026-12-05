@@ -1,7 +1,7 @@
 # Segunda campaña de validación (noviembre 2026) — datos y scripts del artículo
 
 *English summary: data, scripts and figures of the second validation campaign (7–16 November
-2026) of the SDR receiver (davis_monitor 3.2 + rtldavis-crc, "Version 2" in the article)
+2026) of the SDR receiver (davis_monitor 2.2 + rtldavis-crc, "Version 2" in the article)
 against the official Davis Vantage Pro2 archive (WeatherLink). Run `correr.bat` (Windows) or
 the commands below with Python ≥ 3.10, pandas, numpy, scipy and matplotlib.*
 

@@ -13,7 +13,7 @@ Formato de un paquete (8 bytes, CRC-CCITT sobre los 6 primeros):
 Referencias usadas para las fórmulas: DeKay "DavisRFM69" (protocolo
 documentado por ingeniería inversa) y el driver meteostick de weewx.
 
-Correcciones respecto a v2.3 (ver reporte_davis.md):
+Correcciones respecto a v1.0 (ver reporte_davis.md):
   * ID = byte0 & 0x07 y batería = bit 3. Antes era (byte0>>1)&7 y bit 0:
     con batería baja (byte0 = 0x?8) el ID calculado pasaba a 4 y se
     descartaban TODAS las tramas de la estación.
