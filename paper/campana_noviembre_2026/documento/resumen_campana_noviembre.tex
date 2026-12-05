@@ -1,0 +1,736 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage[margin=2cm,columnsep=0.75cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{dblfloatfix}
+\usepackage{hyperref}
+\setcounter{dbltopnumber}{2}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\dblfloatpagefraction}{0.75}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\floatpagefraction}{0.8}
+
+% ---------------------- Estilo (igual al reporte de la 1a campaña) ----------------------
+\definecolor{verdeT}{RGB}{0,150,130}
+\hypersetup{colorlinks=true,linkcolor=verdeT,citecolor=verdeT,urlcolor=verdeT}
+\titleformat{\section}{\color{verdeT}\Large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\color{verdeT}\large\bfseries}{\thesubsection.}{0.5em}{}
+\captionsetup{font=small,labelfont=normalfont}
+\setlist[itemize]{label=\textcolor{black}{\scriptsize$\blacksquare$},leftmargin=1.4em,itemsep=2pt}
+\graphicspath{{../figuras_nov_7a16/}}
+\newcommand{\cor}{../figuras_nov_7a16/correlacion}
+
+\title{\color{verdeT}\bfseries Sistema Ciberfísico IoT mediante Intercepción SDR:\\
+Segunda Campaña de Validación (7--16 de noviembre de 2026)\\
+frente a la Estación Davis Oficial}
+\author{\bfseries Mario Uriel Juárez Rosales, Alexis Ramírez Sibaja, María Soledad Cruz Martínez,\\
+\bfseries Hariel Nicolas Bautista, Diego Sánchez Dominguez\\[4pt]
+\itshape Facultad de Sistemas Biológicos e Innovación Tecnológica\\
+\itshape Universidad Autónoma Benito Juárez de Oaxaca, México\\
+\texttt{148543.fasbit@uabjo.mx}}
+\date{Documento resumen --- 23 de noviembre de 2026 (revisado el 5 de diciembre de 2026)}
+
+\raggedbottom
+\begin{document}
+\maketitle
+
+% =====================================================================================
+\section*{\color{verdeT}Resumen}
+Este documento resume la segunda campaña de validación del receptor SDR-Edge que intercepta la
+telemetría FHSS (902--928\,MHz) de una estación Davis Vantage Pro~2, con la versión nueva del
+servicio, que entrega promedios de 5\,min. El análisis se restringió a los \textbf{10 días
+completos} sin cortes ni saltos (7--16 de noviembre de 2026): 2\,880 de 2\,880 registros, sin
+huecos, sin registros vacíos y sin datos congelados; el control de calidad eliminó un solo pico
+espurio de ráfaga. La exportación oficial de WeatherLink cubre todo el tramo, y los 480 registros
+oficiales de 30\,min encontraron pareja. En temperatura, el MAE fue de 0.154\,°C con $r=0.999$; en
+humedad relativa, de 0.392\,\% con $r=1.000$. Al replicar el promediado de archivo de Davis, la
+radiación solar bajó a un MAE de 2.68\,W/m$^2$ ($r=0.999$) y el índice UV a 0.043 ($r=1.000$).
+También se validaron el punto de rocío (MAE de 0.163\,°C, $r=0.994$), el viento (0.41\,km/h) y la
+ráfaga (1.15\,km/h). El desfase de reloj fue de solo $-2$\,min. En una comparación en igualdad de
+condiciones, la Version~2 (con \texttt{rtldavis-crc}) tuvo
+menor error que la primera campaña en las seis métricas evaluadas, con probabilidades bootstrap
+de 82--98\,\%. Según el log y la base de datos, también fue claramente más estable, con la misma
+tasa de entrega de paquetes (PDR de 99.09\,\% frente a 98.93\,\%): 5.3 veces menos minutos sin
+paquetes ($p=3.4\times10^{-8}$) y 40 veces menos reinicios del watchdog (MTBF de 60\,h frente a
+1.5\,h). Tras cada falla, el receptor se reinició en 2.0\,s (MTTR) y volvió a entregar datos en
+71\,s de media. Las interrupciones fuera del periodo analizado se deben a errores USB del dongle
+RTL-SDR, no al software. La Version~2 ya no usa WeeWX: guarda los datos en una base SQLite propia.
+
+% =====================================================================================
+\section{Introducción y Objetivo}
+En la primera campaña (29 de agosto al 3 de septiembre de 2026) se demostró la intercepción y
+decodificación de la telemetría propietaria de la Davis Vantage Pro~2 con un receptor SDR sobre
+arquitectura ARM, con una concordancia prácticamente perfecta frente al datalogger comercial.
+Esta segunda campaña tuvo cuatro objetivos:
+\begin{itemize}
+  \item \textbf{Repetibilidad:} confirmar la concordancia en otra época del año (fin de la
+        temporada de lluvias) y en un tramo continuo más largo (10 días frente a 6).
+  \item \textbf{Nueva versión del servicio:} evaluar la salida agregada a 5\,min, que escribe
+        celdas vacías cuando no hay RF en lugar de repetir el último valor.
+  \item \textbf{Más variables:} validar punto de rocío, viento promedio y ráfaga máxima.
+  \item \textbf{¿Mejora la nueva versión?} Comparar ambas versiones en igualdad de condiciones.
+\end{itemize}
+
+% =====================================================================================
+\section{Datos y Selección de los Días}
+El servicio exportó del 6 de noviembre a las 10:10 al 21 de noviembre
+(\texttt{davis\_minuto\_20261106-0000\_20261123-0825}, 3\,845 registros de 5\,min). Según el
+encabezado del archivo, \emph{cada fila resume el intervalo que termina en la marca de tiempo},
+la misma convención del archivo de la consola Davis. Ese periodo incluye un día incompleto al
+inicio (6 de noviembre), una pérdida de RF el 17 de noviembre (13:55--15:45), un salto sin
+registro del 17 al 19 de noviembre y otra pérdida de RF desde el 20 de noviembre. Se tomaron
+solo los \textbf{días completos}: del 7 al 16 de noviembre, cada uno con 288 de 288 intervalos
+válidos.
+
+\begin{table}[H]
+\centering
+\caption{Datos utilizados en este análisis.}
+\label{tab:datos}
+\footnotesize
+\begin{tabular}{@{}p{3.3cm}p{2.2cm}r@{}}
+\toprule
+Fuente & Periodo & Registros \\
+\midrule
+SDR (\texttt{davis\_minuto\_*.csv},\newline promedios de 5 min) & 7 nov 00:05 -- 17 nov 00:00 & 2\,880 \\
+WeatherLink oficial\newline(\texttt{download.csv}, 30 min) & 7 nov 00:30 -- 17 nov 00:00 & 480 \\
+\midrule
+Pares emparejados (inst./30 min) & & 480 / 480 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Calidad de datos en los 10 días analizados.}
+\label{tab:calidad}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Indicador & Valor \\
+\midrule
+Duración & 10 días completos \\
+Registros escritos / posibles & 2\,880 / 2\,880 \\
+Cobertura & 100\,\% \\
+Registros vacíos (sin RF) & 0 \\
+Registros congelados & 0 \\
+Huecos de escritura & 0 \\
+Picos espurios (QC) & 1 (ráfaga) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los 10 días son perfectos en continuidad (Tabla~\ref{tab:calidad}). El control de calidad
+(rango físico y desviación respecto a la mediana móvil de $\approx$61\,min) eliminó un solo
+valor: una ráfaga de 215.7\,km/h el 9 de noviembre a las 22:35, cuando los registros vecinos
+marcaban 11--14\,km/h.
+
+% =====================================================================================
+\section{Metodología}
+El análisis usa los mismos scripts del manuscrito, generalizados (Python: pandas, SciPy,
+Matplotlib), con estas adaptaciones:
+\begin{itemize}
+  \item \textbf{Ventana de análisis} (\texttt{--desde}, \texttt{--hasta}): todos los scripts
+        trabajan solo con los días elegidos, y la serie oficial se recorta al mismo tramo.
+  \item \textbf{Paso de muestreo automático} (1, 5 o 30\,min): con él se ajustan la media móvil
+        de 15\,min, la ventana del control de calidad y el mínimo de muestras del promedio de
+        30\,min.
+  \item \textbf{Desfase de reloj:} se desplaza la serie SDR en pasos de 1\,min ($\pm180$\,min) y
+        se elige el desfase que minimiza el MSE de la temperatura, sin interpolar a través de
+        huecos.
+  \item \textbf{Emparejamiento:} instantáneo (vecino más cercano, $\pm5$\,min) y promedio
+        retrospectivo de 30\,min (método de archivo Davis, $\pm2$\,min).
+  \item \textbf{Variables adicionales:} el punto de rocío oficial se calcula con la fórmula de
+        Magnus; el viento SDR se promedia en 30\,min y la ráfaga se toma como el máximo en
+        30\,min, para compararlos con \emph{Wind Speed} y \emph{Hi Speed}.
+\end{itemize}
+Métricas, con $d_i = x_i^{\mathrm{SDR}} - x_i^{\mathrm{Davis}}$:
+\begin{equation}
+\mathrm{MAE}=\tfrac{1}{N}\textstyle\sum|d_i|,\quad
+\mathrm{RMSE}=\sqrt{\tfrac{1}{N}\textstyle\sum d_i^2},\quad
+\mathrm{Bias}=\bar d,
+\end{equation}
+\begin{equation}
+\mathrm{LoA}=\bar d \pm 1.96\,s_d \qquad\text{(Bland--Altman \cite{bland})},
+\end{equation}
+además de $r$ de Pearson, $R^2$ y la recta de regresión SDR$\sim$Davis.
+
+\textbf{Nomenclatura.} Como en el artículo, \emph{Version~1} es el receptor de la primera campaña
+(29 ago--3 sep) y \emph{Version~2} el de esta campaña
+(con \texttt{rtldavis-crc}, 7--16 nov). En el texto se abrevian v1 y
+v2. \emph{Official archive} es el archivo de la consola Davis exportado de WeatherLink.
+
+\textbf{Unidades del archivo oficial.} La consola registra cada variable con las unidades y
+resoluciones que define el manual del fabricante \cite{davis}: temperatura en °F, humedad
+relativa en \%, radiación solar en W/m$^2$ e índice UV en décimas. Con esas definiciones el
+archivo oficial se convirtió a unidades SI antes de compararlo. El protocolo de radio entre el ISS
+y la consola no está documentado por Davis; el decodificador sigue la estructura obtenida por
+ingeniería inversa en proyectos de código abierto (\texttt{rtldavis} \cite{rtldavis}), y su salida
+se valida aquí contra la estación oficial.
+
+\textbf{Almacenamiento de la Version~2.} La Version~2 ya no guarda los datos con WeeWX. El servicio
+\texttt{davis\_monitor} (Python, solo biblioteca estándar) ejecuta \texttt{rtldavis} como
+subproceso demodulador y escribe en su \textbf{propia base SQLite} (\texttt{eventos\_davis.db}).
+La base se abre en modo WAL (\emph{write-ahead logging}), para que el tablero web pueda leerla
+mientras el servicio escribe, y las tramas se confirman en lotes cada 15\,s. Tiene tres tablas
+principales: \texttt{eventos}, con una fila por trama recibida y solo las variables que esa trama
+trae; \texttt{resumen}, con una fila por minuto y 23 columnas (promedios, mínimos y máximos, punto
+de rocío, déficit de presión de vapor, lluvia y calidad del enlace); y \texttt{enlace}, que
+registra cada ranura de transmisión esperada del ISS (válida, dañada o vacía). La tabla
+\texttt{resumen} también se escribe en un CSV por día, y el servicio respalda la base a diario.
+Los datos de este análisis se exportaron de esa tabla a 5\,min con la función de exportación del
+propio servicio.
+
+% =====================================================================================
+\section{Análisis Termodinámico y Óptico}
+Las Figuras~\ref{fig:temp}--\ref{fig:soluv} muestran los 10 días completos con una media móvil
+de 15\,min. Noviembre muestra cielos mayormente despejados: ciclos diurnos regulares de
+11--17\,°C de amplitud, humedad mínima de 33--42\,\% y radiación máxima de 660--830\,W/m$^2$. La
+excepción es el 13 de noviembre (nublado), con una humedad media de 82.7\,\% y una amplitud
+térmica de solo 8.8\,°C.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_3_Temperature_MultiDay.pdf}
+\caption{Temperatura exterior, 7--16 de noviembre: Version~2 (5\,min y media móvil de 15\,min)
+y archivo oficial de la consola (\emph{Official archive}, 30\,min, puntos).}
+\label{fig:temp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_4_Humidity_MultiDay.pdf}
+\caption{Humedad relativa exterior: Version~2 y archivo oficial (puntos). Los valles diurnos
+marcan las ventanas óptimas de secado.}
+\label{fig:hum}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_5_Temp_vs_Humidity_MultiDay.pdf}
+\caption{Relación termodinámica combinada: comportamiento inversamente proporcional entre
+temperatura y humedad (Version~2, media móvil de 15\,min; puntos: archivo oficial).}
+\label{fig:th}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Resumen diario de los 10 días completos.}
+\label{tab:diario}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{T (°C)} & \multicolumn{2}{c}{HR (\%)} & Solar & UV \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-7}\cmidrule(l){8-8}
+Día & mín & media & máx & mín & media & máx & máx \\
+\midrule
+7 nov & 13.6 & 21.12 & 28.7 & 39.0 & 59.58 & 818.5 & 8.93 \\
+8 nov & 11.8 & 20.58 & 28.6 & 33.2 & 58.37 & 828.2 & 8.96 \\
+9 nov & 13.3 & 20.96 & 28.2 & 40.3 & 61.02 & 820.8 & 9.22 \\
+10 nov & 13.0 & 21.10 & 29.6 & 39.7 & 61.96 & 675.1 & 8.73 \\
+11 nov & 13.5 & 21.45 & 29.9 & 35.5 & 60.01 & 663.8 & 8.39 \\
+12 nov & 16.0 & 21.68 & 29.1 & 39.1 & 65.67 & 741.7 & 8.63 \\
+13 nov & 16.8 & 19.53 & 25.6 & 56.3 & 82.68 & 770.7 & 8.12 \\
+14 nov & 16.8 & 21.45 & 28.5 & 41.9 & 72.22 & 734.8 & 8.53 \\
+15 nov & 17.4 & 22.10 & 28.9 & 38.2 & 67.16 & 685.2 & 8.20 \\
+16 nov & 15.5 & 21.08 & 28.4 & 39.2 & 65.18 & 725.3 & 8.28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_6_Solar_MultiDay.pdf}
+\caption{Radiación solar (W/m$^2$). Los picos dentados corresponden a nubosidad transitoria.}
+\label{fig:sol}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_7_UV_MultiDay.pdf}
+\caption{Índice ultravioleta (máximo diario de 8.1--9.2 UVI).}
+\label{fig:uv}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{Figure_8_Solar_vs_UV_MultiDay.pdf}
+\caption{Dinámica solar combinada: acoplamiento entre la irradiancia y el espectro UV.}
+\label{fig:soluv}
+\end{figure}
+
+% =====================================================================================
+\section{Validación frente a la Estación Oficial}
+
+\begin{table*}[!t]
+\centering
+\caption{Métricas de concordancia SDR vs.\ Davis (WeatherLink), 7--16 de noviembre ($N=480$).
+Inst.: emparejamiento instantáneo; 30\,min: promedio retrospectivo de 30\,min (método de archivo
+Davis). El viento se compara como promedio de 30\,min y la ráfaga como máximo de 30\,min.}
+\label{tab:corr}
+\small
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Variable & Método & MAE & RMSE & Bias & LoA inf. & LoA sup. & $r$ & $R^2$ & Pendiente & $N$ \\
+\midrule
+\multirow{2}{*}{Temperatura (°C)} & Inst. & 0.154 & 0.183 & 0.028 & $-0.326$ & 0.383 & 0.999 & 0.998 & 0.997 & 480 \\
+ & 30 min & 0.331 & 0.422 & 0.038 & $-0.788$ & 0.863 & 0.995 & 0.991 & 0.991 & 480 \\
+\multirow{2}{*}{Humedad relativa (\%)} & Inst. & 0.392 & 0.506 & $-0.051$ & $-1.039$ & 0.937 & 1.000 & 0.999 & 0.998 & 480 \\
+ & 30 min & 1.089 & 1.531 & $-0.070$ & $-3.071$ & 2.931 & 0.996 & 0.991 & 0.993 & 480 \\
+\multirow{2}{*}{Radiación solar (W/m$^2$)} & Inst. & 24.017 & 57.161 & $-1.030$ & $-113.16$ & 111.10 & 0.971 & 0.943 & 0.978 & 480 \\
+ & 30 min & 2.682 & 8.107 & $-0.441$ & $-16.32$ & 15.44 & 0.999 & 0.999 & 0.993 & 480 \\
+\multirow{2}{*}{Índice UV (UVI)} & Inst. & 0.199 & 0.411 & 0.029 & $-0.775$ & 0.834 & 0.988 & 0.977 & 1.010 & 480 \\
+ & 30 min & 0.043 & 0.080 & 0.043 & $-0.089$ & 0.175 & 1.000 & 1.000 & 1.022 & 480 \\
+\midrule
+Punto de rocío (°C) & Inst. & 0.163 & 0.203 & 0.022 & $-0.373$ & 0.418 & 0.994 & 0.987 & 0.997 & 480 \\
+Viento (km/h) & 30 min & 0.410 & 0.501 & $-0.061$ & $-1.037$ & 0.916 & 0.979 & 0.959 & 0.887 & 480 \\
+Ráfaga (km/h) & máx.\ 30 min & 1.145 & 1.514 & $-0.645$ & $-3.333$ & 2.042 & 0.967 & 0.935 & 0.865 & 480 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{\cor/Supplementary_S3_Scatter_1to1.pdf}\caption{Dispersión, instantáneo}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{\cor/Supplementary_S4_Scatter_1to1_Averaged.pdf}\caption{Dispersión, Solar y UV con promedio de 30\,min}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{\cor/Figure_2_Bland_Altman.pdf}\caption{Bland--Altman, instantáneo}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{\cor/Supplementary_S5_Bland_Altman_Averaged.pdf}\caption{Bland--Altman, Solar y UV con promedio de 30\,min}\end{subfigure}
+\caption{Concordancia SDR vs.\ Davis, 7--16 de noviembre. (a, b) Dispersión con línea de
+identidad (1:1) y recta de regresión. (c, d) Bland--Altman: sesgo medio y límites de acuerdo
+($\pm1.96\,s_d$).}
+\label{fig:scatter}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{\cor/Supplementary_S7_Scatter_Wind_DewPoint.pdf}
+\caption{Dispersión SDR vs.\ Davis para el punto de rocío (instantáneo), la velocidad del viento
+(promedio de 30\,min) y la ráfaga (máximo de 30\,min).}
+\label{fig:s7}
+\end{figure*}
+
+
+\subsection{Alineación Temporal}
+El barrido de desfases (Fig.~\ref{fig:lag}) da un mínimo bien definido en $-2$\,min (MSE de
+0.036\,°C$^2$, frente a 0.18\,°C$^2$ a $\pm15$\,min y 0.57--0.59\,°C$^2$ a $\pm30$\,min). El reloj
+del SDR y el de la consola están prácticamente sincronizados, y ambos marcan el final del
+intervalo. En la primera campaña el desfase fue de 61\,min, atribuible a la zona horaria u
+horario de verano del equipo de adquisición.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\columnwidth]{\cor/Supplementary_S8_Clock_Offset_Curve.pdf}
+\caption{MSE de la temperatura en función del desplazamiento aplicado a la serie SDR.}
+\label{fig:lag}
+\end{figure}
+
+\subsection{Series Temporales Comparadas}
+En los 10 días, las curvas del SDR y de la estación oficial son prácticamente indistinguibles
+(Figs.~\ref{fig:s1} y~\ref{fig:s2}). Las 480 lecturas oficiales encontraron pareja, sin un solo
+hueco.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{\cor/Supplementary_S1_Validation_Temp_Humidity_MultiDay.pdf}
+\caption{Validación de temperatura y humedad, 7--16 de noviembre: SDR (continua) frente al
+registro comercial (punteada).}
+\label{fig:s1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{\cor/Supplementary_S2_Validation_Solar_UV_MultiDay.pdf}
+\caption{Validación de radiación solar e índice UV.}
+\label{fig:s2}
+\end{figure}
+
+\subsection{Métricas de Concordancia}
+
+
+
+La Tabla~\ref{tab:corr} resume la concordancia. Temperatura y humedad alcanzan $r\geq0.999$,
+con pendientes de 0.997--0.998 y un sesgo despreciable (0.028\,°C y $-0.05$\,\%), sin sesgo
+proporcional. Para radiación solar e índice UV se repite lo observado en la primera campaña. El
+emparejamiento instantáneo muestra una dispersión mayor (24.0\,W/m$^2$ y 0.199). Al replicar el
+promediado de archivo de Davis \cite{davis}, el MAE de la radiación baja 9.0$\times$ (a
+2.68\,W/m$^2$) y el del UV 4.6$\times$ (a 0.043), con $r\geq0.999$. Esto confirma que la diferencia
+se debe al método de registro de la consola y no a la decodificación de 10 bits.
+
+
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{\cor/Supplementary_S6_Davis_Averaging_Validation.pdf}
+\caption{Efecto de replicar el promediado de archivo Davis (30\,min) sobre la serie SDR:
+radiación solar (arriba) e índice UV (abajo).}
+\label{fig:s6}
+\end{figure}
+
+\subsection{Resolución de la Temperatura}
+La consola Davis almacena la temperatura en °F enteros: un paso de 0.556\,°C, 5.6 veces más
+grueso que la resolución de 0.1\,°C del SDR. Si la serie SDR se redondea a 1\,°F antes de
+compararla, el MAE baja de 0.154 a 0.068\,°C. La mayor parte de la diferencia restante se debe,
+por tanto, a la resolución de almacenamiento de la estación oficial y no a un error del SDR.
+
+\subsection{Punto de Rocío y Viento}
+El punto de rocío del SDR coincide con el calculado a partir de la temperatura y humedad
+oficiales (MAE de 0.163\,°C, $r=0.994$, pendiente de 0.997; Fig.~\ref{fig:s7}). El viento y la
+ráfaga correlacionan bien ($r=0.979$ y 0.967), con errores absolutos pequeños (0.41 y
+1.15\,km/h). Las pendientes de 0.87--0.89 indican que, a velocidades altas, el SDR reporta valores
+algo menores que la consola. Hay dos causas plausibles. Primero, la consola guarda el viento en
+mph enteras (1.6\,km/h por paso). Segundo, su ráfaga (\emph{Hi Speed}) es el máximo de muestras
+de 2.5\,s, mientras que el SDR solo recibe la ráfaga que transmite el ISS.
+
+
+
+% =====================================================================================
+\section{¿Mejora la Nueva Versión?}
+La v1 (agosto--septiembre) entregaba lecturas de 1\,min y la v2 entrega promedios de 5\,min. Como
+promediar reduce el error por sí solo, los datos de la v1 se re-agregaron a 5\,min y ambas
+versiones se evaluaron con el mismo script. Se estimó el intervalo de confianza del MAE por
+bootstrap (5\,000 remuestreos) y la probabilidad de que la v2 tenga menor error
+(Tabla~\ref{tab:vers}).
+
+\begin{table}[H]
+\centering
+\caption{MAE de la v1 (29 ago--3 sep, re-agregada a 5\,min, $N=286$) frente a la v2 (7--16 nov,
+$N=480$). IC del 95\,\% por bootstrap.}
+\label{tab:vers}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Variable & \makecell{MAE v1\\(IC 95\,\%)} & \makecell{MAE v2\\(IC 95\,\%)} & Cambio & \makecell{P(v2\\mejor)} \\
+\midrule
+T inst.\ (°C) & \makecell{0.164\\(0.151--0.177)} & \makecell{0.154\\(0.145--0.163)} & $-6$\,\% & 0.89 \\
+HR inst.\ (\%) & \makecell{0.415\\(0.377--0.456)} & \makecell{0.392\\(0.364--0.421)} & $-6$\,\% & 0.82 \\
+Solar inst. & \makecell{30.2\\(23.3--37.8)} & \makecell{24.0\\(19.5--28.8)} & $-20$\,\% & 0.92 \\
+Solar 30 min & \makecell{3.94\\(2.79--5.21)} & \makecell{2.68\\(2.03--3.42)} & $-32$\,\% & 0.96 \\
+UV inst. & \makecell{0.258\\(0.203--0.320)} & \makecell{0.199\\(0.167--0.233)} & $-23$\,\% & 0.96 \\
+UV 30 min & \makecell{0.056\\(0.046--0.067)} & \makecell{0.043\\(0.037--0.050)} & $-23$\,\% & 0.98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Exactitud.} Con los 10 días completos, la v2 tiene menor error en las seis métricas,
+con probabilidades de 82--98\,\%. La tendencia es consistente: en temperatura y humedad la mejora
+es pequeña ($-6$\,\%), y en las variables ópticas, mayor ($-20$ a $-32$\,\%). Hay dos matices.
+Primero, los intervalos de confianza todavía se traslapan, así que la evidencia es fuerte pero no
+definitiva. Segundo, en radiación y UV influye también el clima: noviembre tuvo menos nubosidad
+que la temporada de lluvias de agosto. En temperatura y humedad, la exactitud la fijan sobre todo
+el sensor del ISS y la resolución de 1\,°F de la consola, por lo que no se esperaba una gran
+diferencia.
+
+\subsection{Confiabilidad del Receptor}
+En esta sección se comparan la Version~1 y la Version~2 (esta última con \texttt{rtldavis-crc},
+rtldavis 0.15 con parche de CRC). Ambas versiones guardan, por
+minuto, los paquetes recibidos y los esperados: la Version~1 en su histórico re-decodificado
+(\texttt{historico\_v23\_migrado.db}) y la Version~2 en \texttt{eventos\_davis.db}. Los reinicios del
+watchdog se extrajeron de los \texttt{davis\_monitor.log} de cada versión. La Tabla~\ref{tab:conf}
+y la Figura~\ref{fig:conf} comparan los 6 días de la primera campaña con los 10 días completos de
+noviembre.
+
+\begin{table}[H]
+\centering
+\caption{Confiabilidad de recepción por versión. Las $p$ provienen de una prueba exacta de
+razón de tasas (Poisson) con hipótesis unilateral de menos eventos en la Version~2.}
+\label{tab:conf}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Indicador & \makecell{Version 1\\29 ago--3 sep} & \makecell{Version 2\\7--16 nov} \\
+\midrule
+Días analizados & 6 & 10 \\
+Paquetes recibidos & 198\,462 & 332\,791 \\
+PDR por minuto & 98.93\,\% & 99.09\,\% \\
+PDR por ranura (\texttt{enlace}) & --- & 98.90\,\% \\
+Minutos con calidad $\geq90$\,\% & 98.89\,\% & 99.56\,\% \\
+Minutos sin ningún paquete & 38 & 12 \\
+\quad por día & 6.33 & 1.20 \\
+Racha máx.\ sin paquetes & 6 min & 3 min \\
+Reinicios del watchdog & 95 & 4 \\
+\quad por día & 15.8 & 0.4 \\
+MTBF (periodo / reinicios) & 1.5 h & 60 h \\
+TBF mediana & 0.5 min & 27.5 h \\
+MTTR (falla $\to$ reinicio) & 1.0 s & 2.0 s \\
+Falla $\to$ 1er paquete & --- & 71 s \\
+\midrule
+$p$ (minutos sin paquetes) & \multicolumn{2}{r}{$3.4\times10^{-8}$} \\
+$p$ (reinicios del watchdog) & \multicolumn{2}{r}{$2.0\times10^{-35}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{confiabilidad/Figure_11_Reliability_Versions.pdf}
+\caption{Confiabilidad del receptor por versión, en días desde el inicio de cada campaña.
+(a) Reinicios del watchdog. (b) PDR horaria (paquetes recibidos / esperados).}
+\label{fig:conf}
+\end{figure}
+
+\textbf{Recepción: por qué hay dos PDR.} La tasa de entrega de paquetes (PDR) se calculó igual en
+ambas versiones: en cada minuto se dividieron los paquetes válidos recibidos entre los esperados
+según el periodo de transmisión del ISS (2.5625\,s, $\approx$23.4 paquetes por minuto), con los
+recibidos topados en los esperados para que una trama duplicada no lleve el cociente por encima
+del 100\,\%. Con esta definición, la PDR fue de 98.93\,\% en la Version~1 (198\,462 paquetes en
+6 días) y de \textbf{99.09\,\%} en la Version~2 (332\,791 paquetes en 10 días): ambas versiones
+reciben casi todas las transmisiones del ISS, y la mejora de la Version~2 está en la estabilidad,
+no en la recepción. Esta es la cifra que se usa para comparar las versiones.
+
+La Version~2, además, registra cada ranura de transmisión esperada del ISS en la tabla
+\texttt{enlace}, lo que permite una PDR más estricta \emph{por ranura} que no se puede calcular
+para la Version~1. De 336\,490 ranuras esperadas, 332\,791 (\textbf{98.90\,\%}) traían una trama
+válida, 3\,295 (0.98\,\%) llegaron vacías y solo 404 (0.12\,\%) traían una trama que no pasó el
+CRC. Las dos cifras son coherentes: la PDR por minuto (99.09\,\%) compara las versiones, y la PDR
+por ranura (98.90\,\%) muestra que casi toda la pérdida son transmisiones no captadas, no tramas
+dañadas. Los 3.57 millones de descartes de CRC son casi todos (94.8\,\%) falsas detecciones del
+demodulador fuera de las ranuras de transmisión, y el parche de CRC los filtra sin perder datos.
+
+\textbf{Tiempo de recuperación (MTTR).} Como en la Version~1, el MTTR se midió en el log desde cada
+falla hasta que el proceso receptor (\texttt{rtldavis}) volvió a estar en marcha. Del 7 al 16 de
+noviembre, la Version~2 registró 20 fallas: los 4 reinicios del watchdog de la
+Tabla~\ref{tab:conf}, que se disparan tras 90\,s sin paquetes válidos, y 16 errores de
+transferencia USB del dongle. En todos los casos el proceso se reinició a los 2.0\,s
+(MTTR $=2.01$\,s, frente a 1.0\,s en la Version~1). La diferencia se debe a una espera fija de
+2\,s que la Version~2 introduce antes de reiniciar, para que se libere el dispositivo USB. Como el
+reinicio no garantiza por sí solo que los datos vuelvan a fluir, también se midió el tiempo hasta
+el primer paquete válido: 71\,s de media (mediana de 81\,s y máximo de 132\,s), lo que tarda el
+receptor en volver a enganchar la secuencia de saltos de frecuencia del ISS. Aun contando estas
+resincronizaciones, el receptor perdió solo 12 minutos de datos en 10 días (1.2\,min por día,
+frente a 6.3 en la Version~1). El cálculo está en \texttt{scripts/mttr\_log.py}.
+
+\textbf{Estabilidad.} Aquí está la diferencia clara. La Version~2 tuvo 5.3 veces menos minutos sin
+ningún paquete ($p=3.4\times10^{-8}$) y 40 veces menos reinicios del watchdog
+($p=2.0\times10^{-35}$), con un MTBF de 60\,h frente a 1.5\,h. Parte de esta última diferencia se
+debe a que la Version~2 espera 90\,s sin paquetes antes de reiniciar (30\,s en la Version~1). Por eso, la
+métrica más justa es la de minutos sin paquetes, que no depende de ese umbral. Uno de los 4
+reinicios (9 de noviembre, 22:32) explica la ráfaga espuria de 215.7\,km/h de las 22:35: fue la
+primera trama tras resincronizar.
+
+\textbf{Origen de las interrupciones fuera de la ventana.} El log de la Version~2 atribuye los cortes
+del 4, 17 y 20--23 de noviembre a fallos del hardware: 2\,783 errores de entrada/salida USB
+(\emph{dongle desconectado, ocupado o con falso contacto}) y 136 cancelaciones de transferencia.
+Del 7 al 16 de noviembre solo hubo 5 errores de entrada/salida. Las interrupciones no son un fallo
+del software: apuntan a la conexión física del receptor RTL-SDR (cable o puerto USB,
+alimentación).
+
+\textbf{Integridad.} La Version~2 escribe celdas vacías en lugar de repetir el último valor cuando no
+hay RF: 0 registros congelados (frente a 14 en la primera campaña).
+
+\begin{table}[H]
+\centering
+\caption{Resumen de ambas campañas.}
+\label{tab:comp}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Indicador & \makecell{1a campaña\\(v1, ago--sep)} & \makecell{2a campaña\\(v2, 7--16 nov)} \\
+\midrule
+Días continuos & 6 & 10 \\
+Cobertura & 99.5\,\% & 100\,\% \\
+Registros congelados & 14 & 0 \\
+Paso del SDR & 1 min & 5 min \\
+Desfase de reloj & 61 min & $-2$ min \\
+Pares con la oficial & 286 & 480 \\
+MAE T inst.\ (°C) & 0.156 & 0.154 \\
+MAE HR inst.\ (\%) & 0.352 & 0.392 \\
+MAE Solar 30 min & 4.39 & 2.68 \\
+MAE UV 30 min & 0.056 & 0.043 \\
+\bottomrule
+\multicolumn{3}{@{}p{7.6cm}@{}}{\scriptsize En esta tabla la v1 usa su resolución original de 1\,min; la comparación justa (ambas a 5\,min) es la Tabla~\ref{tab:vers}.}
+\end{tabular}
+\end{table}
+
+% =====================================================================================
+\section{Conclusiones y Trabajo Futuro}
+\begin{itemize}
+  \item \textbf{Validación repetida.} En 10 días completos de operación continua (480 pares),
+        el SDR reprodujo la medición de la estación oficial: $r\geq0.999$ en temperatura y
+        humedad, y $r\geq0.999$ en radiación y UV con el método de archivo Davis.
+  \item \textbf{Variables ampliadas.} Se validaron por primera vez el punto de rocío
+        (MAE de 0.16\,°C, $r=0.994$), el viento (0.41\,km/h) y la ráfaga (1.15\,km/h).
+  \item \textbf{Version~2 (con rtldavis-crc).} En exactitud, menor error en las seis
+        métricas comparadas en igualdad de condiciones ($-6$\,\% en T y HR, $-20$ a $-32$\,\% en
+        radiación y UV), aunque no de forma definitiva. En estabilidad, la mejora es clara y
+        estadísticamente significativa: 5.3 veces menos minutos sin paquetes, 40 veces menos
+        reinicios del watchdog (MTBF de 60\,h frente a 1.5\,h) y 0 datos congelados, con la
+        misma PDR ($\approx$99\,\%).
+  \item \textbf{Ventaja de resolución.} La diferencia restante en temperatura proviene sobre
+        todo del almacenamiento en °F enteros de la consola (resolución 5.6 veces menor que la
+        del SDR).
+  \item \textbf{Hardware.} Las interrupciones fuera de la ventana (4, 17 y 20--23 de noviembre)
+        se deben a errores USB del dongle RTL-SDR (2\,783 errores de entrada/salida). Se
+        recomienda revisar el cable y el puerto USB, usar un hub con alimentación propia y añadir
+        al watchdog un reinicio del puerto USB.
+\end{itemize}
+
+% =====================================================================================
+\section{Anexo: Análisis Adicionales con Datos Internos del Receptor}
+Este anexo aprovecha datos del servicio que no se habían usado: los eventos crudos (442\,153
+tramas de noviembre), la tabla \texttt{enlace} minuto a minuto, el CSV por minuto de 23 columnas,
+la base original de la Version~1 y su versión re-decodificada con el protocolo corregido, y las
+columnas \emph{Hi/Low}, \emph{In Temp} y \emph{Wind Dir} de la exportación oficial. Salvo que se
+indique lo contrario, el periodo es el de los 10 días completos (7--16 de noviembre).
+
+\subsection*{A.1. Efecto de la corrección del protocolo (Fig.~\ref{fig:e1})}
+Se emparejaron las 270\,511 tramas de la Version~1 (29 de agosto al 3 de noviembre) decodificadas con
+el código original y con el protocolo corregido. Humedad, radiación, velocidad del viento y
+ráfaga son \textbf{idénticas}. La temperatura cambia en el 87.9\,\% de las tramas, pero como máximo
+0.05\,°C, y el UV en el 34.8\,\%, como máximo 0.04: son diferencias de redondeo. Por lo tanto,
+\textbf{los resultados publicados de temperatura, humedad, radiación y UV no se ven afectados}.
+La corrección sí cambió dos cosas: la \textbf{dirección del viento} (97.5\,\% de las tramas,
+$-1.3^\circ$ en promedio, hasta $9^\circ$) y la clasificación de 67\,633 tramas \texttt{0xE},
+que el código original llamaba \emph{LEAF\_MOISTURE} y en realidad son el contador de lluvia.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{analisis_extra/Figure_E1_Protocol_Correction.pdf}
+\caption{A.1 --- Diferencia, trama por trama, entre la decodificación corregida y la original de
+la Version~1 (270\,511 tramas). Temperatura y UV solo cambian por redondeo; la dirección del viento
+cambia hasta $\pm9^\circ$.}
+\label{fig:e1}
+\end{figure*}
+
+\subsection*{A.2. Deriva de frecuencia (Fig.~\ref{fig:e2})}
+\texttt{rtldavis} reporta en cada minuto el desvío entre la frecuencia recibida y la nominal. En
+los 10 días, el desvío medio fue de 2\,605\,Hz (2.85\,ppm a 915\,MHz), con $\sigma=420$\,Hz
+(0.46\,ppm) y un rango del 1--99\,\% de 1\,727--3\,355\,Hz. El desvío sigue la
+\textbf{temperatura exterior} con $r=0.90$ ($p<10^{-100}$, $N=480$) y una pendiente de
+79\,Hz/°C (0.086\,ppm/°C). Con la temperatura interior de la consola, en cambio, la correlación es
+débil y negativa ($r=-0.38$). Como el cristal del transmisor del ISS está a la intemperie, el
+patrón es consistente con que la deriva provenga del \emph{transmisor} y no del receptor, cuyo
+oscilador TCXO estaría a temperatura interior. Esta interpretación supone que el dongle está en
+interiores, cerca de la consola. En cualquier caso, la deriva es pequeña y \texttt{rtldavis} la
+sigue automáticamente, sin pérdida de paquetes asociada (A.3).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.88\textwidth]{analisis_extra/Figure_E2_Frequency_Drift.pdf}
+\caption{A.2 --- (a) Desvío de frecuencia medio cada 30\,min. (b) Temperaturas exterior (ISS) e
+interior (consola) de la estación oficial. (c, d) Relación del desvío con cada temperatura.}
+\label{fig:e2}
+\end{figure*}
+
+\subsection*{A.3. Calidad del enlace a lo largo del día (Fig.~\ref{fig:e3})}
+La PDR horaria (tabla \texttt{enlace}) fue de $98.90\pm0.41$\,\%, con un mínimo de 95.5\,\% el 8 de
+noviembre a las 06:00, que coincide con un reinicio del watchdog a las 06:16. No hay un patrón
+diurno: el promedio por hora del día va de 98.5 a 99.1\,\%. Las falsas detecciones del
+demodulador se mantienen en $\approx$234 por minuto a cualquier hora. Las correlaciones con el
+clima (Spearman) son débiles: humedad $\rho=-0.20$ ($p=0.002$), radiación $\rho=0.22$
+($p=0.001$), y no significativas para temperatura y viento. En la práctica, el enlace no depende
+del clima de noviembre.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{analisis_extra/Figure_E3_Link_Quality_Daily.pdf}
+\caption{A.3 --- (a) PDR por día y hora. (b) Falsas detecciones del demodulador (descartes de CRC
+fuera de ranura) por hora del día.}
+\label{fig:e3}
+\end{figure*}
+
+\subsection*{A.4. Tiempos de llegada de las tramas (Fig.~\ref{fig:e4})}
+Con las 332\,792 tramas válidas, el intervalo entre tramas consecutivas tiene una media de
+2.5625\,s, igual al periodo teórico del ISS con identificador 0, $(41+0)/16=2.5625$\,s, y un jitter
+de solo 0.9\,ms. El 98.9\,\% de las tramas llegó en la ranura siguiente; las demás aparecen
+exactamente en múltiplos del periodo (ranuras perdidas). Cada variable tiene su propio ritmo de
+actualización: temperatura cada 10.25\,s (una de cada 4 tramas), humedad cada 41\,s, y radiación,
+UV y ráfaga cada 51.25\,s. Por eso, un promedio de 5\,min contiene $\approx$29 lecturas de
+temperatura pero solo $\approx$6 de radiación o UV.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{analisis_extra/Figure_E4_Frame_Timing.pdf}
+\caption{A.4 --- (a) Histograma de intervalos entre tramas válidas; las líneas punteadas marcan
+múltiplos del periodo teórico de 2.5625\,s. (b) Intervalo mediano de actualización por tipo de
+mensaje.}
+\label{fig:e4}
+\end{figure*}
+
+\subsection*{A.5. Extremos y déficit de presión de vapor (Fig.~\ref{fig:e5})}
+Los máximos y mínimos de 30\,min del SDR, calculados a partir de su CSV por minuto, coinciden con
+los \emph{Hi/Low} de la consola. Temperatura máxima y mínima: MAE de 0.144 y 0.145\,°C,
+$r=0.999$. Radiación máxima: 2.66\,W/m$^2$, $r=0.999$. UV máximo: 0.050, $r=1.000$. Velocidad
+máxima del viento: 1.02\,km/h, $r=0.993$, con la misma pendiente de 0.89 observada en el viento
+promedio. El VPD que calcula el SDR coincide con el obtenido a partir de la temperatura y humedad
+oficiales: MAE de 0.011\,kPa y $r=1.000$. Esto valida directamente la variable de control del
+secador. Se eliminó un pico de 135.2\,km/h el 9 de noviembre a las 22:31: la misma trama corrupta
+que produjo la ráfaga espuria tras el reinicio del watchdog.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{analisis_extra/Figure_E5_Extremes_VPD.pdf}
+\caption{A.5 --- Extremos de 30\,min del SDR frente a los valores \emph{Hi/Low} de la consola, y
+VPD del SDR frente al VPD calculado con la temperatura y humedad oficiales ($N=480$).}
+\label{fig:e5}
+\end{figure*}
+
+\subsection*{A.6. Dirección del viento (Fig.~\ref{fig:e6})}
+La consola registra la dirección \emph{dominante} de cada intervalo de 30\,min en 16 sectores de
+22.5°. Para el SDR se tomó el sector más frecuente en el mismo intervalo (solo minutos con
+viento). Con la decodificación original de la Version~1, el SDR coincidió en el mismo sector en el
+56.7\,\% de los casos (91.7\,\% dentro de $\pm1$ sector). Con el protocolo corregido, la
+coincidencia sube a \textbf{77.4\,\%} (95.3\,\%), y la Version~2 en noviembre alcanza \textbf{78.2\,\%}
+(94.3\,\%), con un sesgo medio de solo $-3^\circ$. La corrección de protocolo mejoró la dirección
+del viento en $\approx$20 puntos, y es la única variable cuyos resultados cambian respecto a la
+decodificación original.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{analisis_extra/Figure_E6_Wind_Direction.pdf}
+\caption{A.6 --- Diferencia de la dirección dominante (SDR $-$ consola) en sectores de 22.5°, para
+la Version~1 con decodificación original ($N=277$), la Version~1 corregida ($N=279$) y la Version~2 ($N=458$).}
+\label{fig:e6}
+\end{figure*}
+
+\begin{table}[H]
+\centering
+\caption{Resumen de los análisis adicionales.}
+\label{tab:extra}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{3.3cm}p{4.2cm}@{}}
+\toprule
+Análisis & Resultado principal \\
+\midrule
+A.1 Corrección de protocolo & T/HR/solar/UV sin cambios ($\leq$0.05); dirección del viento corregida \\
+A.2 Deriva de frecuencia & 2.85\,ppm; sigue la T exterior ($r=0.90$, 79\,Hz/°C) \\
+A.3 Enlace vs clima & PDR horaria $98.9\pm0.4$\,\%; sin patrón diurno \\
+A.4 Tiempos de llegada & Periodo 2.5625\,s (teórico), jitter 0.9\,ms \\
+A.5 Extremos y VPD & $r\geq0.993$; VPD MAE 0.011\,kPa \\
+A.6 Dirección del viento & Coincidencia de sector: 57\,\% $\rightarrow$ 78\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================
+\section{Glosario de Términos}
+\textbf{Bootstrap:} Remuestreo aleatorio con reemplazo para estimar intervalos de confianza.\\
+\textbf{LoA:} Límites de acuerdo de Bland--Altman ($\bar d\pm1.96\,s_d$).\\
+\textbf{MAE / RMSE:} Error medio absoluto / raíz del error cuadrático medio.\\
+\textbf{Magnus:} Aproximación empírica para calcular el punto de rocío a partir de T y HR.\\
+\textbf{WeatherLink:} Plataforma oficial de Davis para exportar los registros de archivo.
+
+\begin{thebibliography}{9}\small
+\bibitem{collins} T. Collins, ``Software-Defined Radio: An Overview,'' \emph{IEEE Communications Magazine}, 2002.
+\bibitem{rtldavis} L. Heijst \emph{et al.}, ``weewx-rtldavis driver,'' GitHub. Disponible: \url{https://github.com/weewx/weewx/wiki/rtldavis}
+\bibitem{davis} Davis Instruments Corp., ``Vantage Pro\texttrademark, Vantage Pro2\texttrademark{} and Vantage Vue\texttrademark{} Serial Communication Reference Manual,'' Doc.\ 07395.801, Rev.\ 2.6.1, Hayward, CA, 29 de marzo de 2013. Disponible: \url{https://www.davisinstruments.com/support/weather/download/VantageSerialProtocolDocs_v261.pdf}
+\bibitem{bland} J. M. Bland y D. G. Altman, ``Statistical methods for assessing agreement between two methods of clinical measurement,'' \emph{The Lancet}, vol. 327, no. 8476, pp. 307--310, 1986.
+\end{thebibliography}
+
+\end{document}
