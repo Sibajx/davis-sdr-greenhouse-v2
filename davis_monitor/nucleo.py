@@ -1,15 +1,15 @@
 """Núcleo: lanza y supervisa rtldavis, decodifica tramas, mantiene el
 estado compartido y ejecuta las tareas periódicas (CSV, JSON, heartbeat,
-alertas, watchdog). TUI y headless llaman al MISMO `tick()` — en v2.3 ese
+alertas, watchdog). TUI y headless llaman al MISMO `tick()` — en v1.0 ese
 bloque estaba copiado en los dos archivos.
 
-Cambios de diseño principales frente a v2.3:
+Cambios de diseño principales frente a v1.0:
   * Lector bloqueante `for linea in stdout` en su propio hilo (sin
     select() sobre un TextIOWrapper con buffer, que podía retrasar líneas).
   * Watchdog por PAQUETES válidos y en dos fases (150 s sincronizando /
     90 s sincronizado) en vez de "30 s sin líneas": rtldavis está callado
     hasta 135 s mientras sincroniza y el watchdog viejo lo mataba antes de
-    lograrlo (los 65 huecos >30 s de v2.3 contienen todos un reinicio).
+    lograrlo (los 65 huecos >30 s de v1.0 contienen todos un reinicio).
   * El lock solo protege memoria; SQLite y webhooks van por colas.
 """
 import os
@@ -33,7 +33,7 @@ from .alertas import Notificador, calcular_backoff
 from .rutas import Rutas
 
 logger = logging.getLogger("DavisMonitor")
-VERSION = "3.2.0"
+VERSION = "2.2.0"
 MAX_VUELCOS_POR_TRAMA = 30  # salto mayor = contador re-sincronizado, no lluvia real
 
 

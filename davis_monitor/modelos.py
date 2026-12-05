@@ -122,7 +122,7 @@ class _Stat:
 
 class AgregadorVentana:
     """Estadística de la ventana entre dos filas del CSV (por defecto 60 s).
-    v2.3 solo guardaba el último valor + min/max de temp y viento: aquí se
+    v1.0 solo guardaba el último valor + min/max de temp y viento: aquí se
     guarda promedio real, extremos, dirección vectorial y lluvia caída."""
 
     CAMPOS_STAT = ("temp", "humedad", "viento_vel", "rafaga", "lluvia_tasa", "uv", "solar")

@@ -493,7 +493,7 @@ function pintarContabilidad(d) {
   const c = d.contabilidad, barra = $("#r-barra"), ley = $("#r-leyenda");
   if (!c) {
     barra.replaceChildren(); ley.replaceChildren();
-    $("#r-nota").textContent = "Todavía no hay contabilidad por ranuras en este rango: empieza cuando el receptor corre con rtldavis 0.15+crc (receptor ≥ 3.2). La entrega (PDR) sí se calcula con los datos anteriores.";
+    $("#r-nota").textContent = "Todavía no hay contabilidad por ranuras en este rango: empieza cuando el receptor corre con rtldavis 0.15+crc (receptor ≥ 2.2). La entrega (PDR) sí se calcula con los datos anteriores.";
     return;
   }
   const ks = ["validas", "danadas", "sin_rastro"];

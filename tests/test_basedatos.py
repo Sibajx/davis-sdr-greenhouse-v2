@@ -40,7 +40,7 @@ class TestMigrar(unittest.TestCase):
         from davis_monitor.migrar import migrar
         from tests.base import trama
         d = tempfile.mkdtemp()
-        vieja = os.path.join(d, "v23.db")
+        vieja = os.path.join(d, "v1.db")
         c = sqlite3.connect(vieja)
         c.execute("CREATE TABLE eventos (id INTEGER PRIMARY KEY, timestamp TEXT, trama_hex TEXT)")
         filas = [("2026-08-26 10:00:00.000", "8005813339007F03"),
@@ -49,6 +49,6 @@ class TestMigrar(unittest.TestCase):
                  ("2026-08-26 10:01:05.125", "8005813339007F04")]  # CRC malo
         c.executemany("INSERT INTO eventos (timestamp, trama_hex) VALUES (?,?)", filas)
         c.commit(); c.close()
-        st = migrar(vieja, os.path.join(d, "v3.db"))
+        st = migrar(vieja, os.path.join(d, "v2.db"))
         self.assertEqual((st["migradas"], st["crc_invalido"]), (3, 1))
         self.assertAlmostEqual(st["lluvia_mm"], 0.4)

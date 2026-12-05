@@ -11,5 +11,5 @@ Reinicios del watchdog,95.0,4.0
 Reinicios por día,15.833,0.4
 MTBF (h) = periodo / reinicios,1.516,60.0
 TBF mediana (min),0.533,1648.617
-p (menos minutos sin ningún paquete en v3.2),,3.4e-08
-p (menos reinicios del watchdog en v3.2),,2.0e-35
+p (menos minutos sin ningún paquete en v2.2),,3.4e-08
+p (menos reinicios del watchdog en v2.2),,2.0e-35

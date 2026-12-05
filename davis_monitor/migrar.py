@@ -1,5 +1,5 @@
-"""Re-decodifica la base de v2.3 (eventos_davis.db, columna trama_hex) con
-el protocolo corregido y genera una base v3 nueva (eventos + resumen por
+"""Re-decodifica la base de v1.0 (eventos_davis.db, columna trama_hex) con
+el protocolo corregido y genera una base v2 nueva (eventos + resumen por
 minuto). La base original se abre en SOLO LECTURA: nunca se modifica.
 
     python3 -m davis_monitor.migrar            # origen datos/legado_v23/ o ~/capturas_davis

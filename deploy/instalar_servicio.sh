@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala/actualiza el servicio davis-monitor (v3). Uso: sudo bash deploy/instalar_servicio.sh
+# Instala/actualiza el servicio davis-monitor (v2). Uso: sudo bash deploy/instalar_servicio.sh
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Ejecuta con sudo"; exit 1; }
 DIR="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,4 +1,4 @@
-# davis_monitor v3 — unidad systemd para ESTA máquina (usuario alternas, Raspberry Pi).
+# davis_monitor v2 — unidad systemd para ESTA máquina (usuario alternas, Raspberry Pi).
 #
 # Diferencias con la unidad anterior (que fallaba con status=217/USER):
 #   * User/Group = alternas (el usuario "sibajx" no existe aquí).
@@ -13,7 +13,7 @@
 # Instalar:  sudo bash deploy/instalar_servicio.sh
 
 [Unit]
-Description=Monitor Davis Vantage Pro 2 vía RTL-SDR (davis_monitor v3)
+Description=Monitor Davis Vantage Pro 2 vía RTL-SDR (davis_monitor v2)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=900

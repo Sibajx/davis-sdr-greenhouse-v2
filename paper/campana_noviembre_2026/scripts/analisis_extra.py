@@ -1,12 +1,12 @@
 """
 Análisis adicionales con los datos que no se habían usado (carpeta datos/ del servicio).
 
-  E1  Corrección de protocolo: decodificación original v2.3 vs re-decodificada (trama por trama)
+  E1  Corrección de protocolo: decodificación original v1.0 vs re-decodificada (trama por trama)
   E2  Deriva de frecuencia del receptor vs temperatura exterior y temperatura interior de la consola
   E3  Calidad del enlace por día y hora, y su relación con el clima
   E4  Tiempos de llegada de las tramas: periodo de transmisión del ISS y actualización por sensor
   E5  Extremos y VPD: máximos/mínimos del SDR vs Hi/Low de la consola; VPD SDR vs VPD de la oficial
-  E6  Dirección del viento dominante: SDR vs consola (v2.3 original, v2.3 corregida, v3.2)
+  E6  Dirección del viento dominante: SDR vs consola (v1.0 original, v1.0 corregida, v2.2)
 
 Las bases SQLite se copian a una carpeta temporal (no se modifican los originales).
 Uso: py -3.13 analisis_extra.py <carpeta datos/datos> <datos buenos> <estudio_v2> <salida>
@@ -117,7 +117,7 @@ print(f'Desfase reloj historial-nov vs oficial: {DES_NOV} min')
 hist.index = hist.index + pd.Timedelta(minutes=DES_NOV)
 
 # ====================================================================================
-# E1  Corrección de protocolo (v2.3 original vs re-decodificada)
+# E1  Corrección de protocolo (v1.0 original vs re-decodificada)
 # ====================================================================================
 print('\n=== E1 Corrección de protocolo ===')
 L = pd.read_sql('select timestamp, tipo_paquete tL, temp_c, humedad_pct, indice_uv, radiacion_w_m2, '
@@ -360,16 +360,16 @@ def a_local_ofs(serie, ofi):
     return serie
 
 
-# v3.2 (noviembre): dirección promedio por minuto, solo con viento
+# v2.2 (noviembre): dirección promedio por minuto, solo con viento
 dn = hist.loc[hist.Viento_Prom_kmh > 0, 'Direccion_Prom_Grados'].dropna()
-# v2.3 original (agosto): historial por minuto del estudio publicado
+# v1.0 original (agosto): historial por minuto del estudio publicado
 ha = pd.concat([pd.read_csv(a) for a in sorted(glob.glob(os.path.join(BUENOS, 'historial_davis_2026-0*.csv')))])
 ha['t'] = pd.to_datetime(ha.Fecha_Hora, format='mixed')
 ha = ha[(ha.t >= AGO[0]) & (ha.t < AGO[1])].set_index('t').sort_index()
 DES_AGO = encontrar_desfase_minutos(oficial_ago.Datetime, oficial_ago.Temp_C_Wifi, ha.index, ha.Temp_C)
 ha.index = ha.index + pd.Timedelta(minutes=DES_AGO)
 da_orig = ha.loc[ha.Viento_kmh > 0, 'Direccion_Grados'].dropna()
-# v2.3 corregida (re-decodificada): resumen por minuto del histórico migrado
+# v1.0 corregida (re-decodificada): resumen por minuto del histórico migrado
 rm = pd.read_sql(f"select timestamp, temp_c, viento_prom_kmh, viento_dir_prom from resumen "
                  f"where timestamp >= '{AGO[0]}' and timestamp < '{AGO[1]}'", db('db/historico_v23_migrado.db'))
 rm['t'] = pd.to_datetime(rm.timestamp); rm = rm.set_index('t').sort_index()
@@ -379,9 +379,9 @@ da_corr = rm.loc[rm.viento_prom_kmh > 0, 'viento_dir_prom'].dropna()
 print(f'Desfases: ago original {DES_AGO} min, ago corregida {DES_MIG} min, nov {DES_NOV} min')
 
 res6, difs = [], {}
-for ofi, serie, nom in [(oficial_ago, da_orig, 'v2.3 original (Aug-Sep)'),
-                        (oficial_ago, da_corr, 'v2.3 corrected (Aug-Sep)'),
-                        (oficial_nov, dn, 'v3.2 (Nov 7-16)')]:
+for ofi, serie, nom in [(oficial_ago, da_orig, 'v1.0 original (Aug-Sep)'),
+                        (oficial_ago, da_corr, 'v1.0 corrected (Aug-Sep)'),
+                        (oficial_nov, dn, 'v2.2 (Nov 7-16)')]:
     r_, d_ = comparar(ofi, serie, nom)
     res6.append(r_); difs[nom] = d_
 t6 = pd.DataFrame(res6)
