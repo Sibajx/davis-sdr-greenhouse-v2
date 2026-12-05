@@ -1,0 +1,66 @@
+Historial por minuto nov: 14400 filas (19 archivos)
+QC Viento_Max_kmh: 1 pico(s) eliminados -> ['2026-11-09 22:31:00']
+QC Rafaga_Max_kmh: 1 pico(s) eliminados -> ['2026-11-09 22:31:00']
+Desfase reloj historial-nov vs oficial: 0 min
+
+=== E1 Corrección de protocolo ===
+Tramas emparejadas: 270511 de 270517 (original) / 270511 (corregida)
+          Variable  Tramas  Tramas con cambio (%)  Cambio medio  Cambio máx. abs.
+  Temperature (°C)   67639                 87.943        -0.001              0.05
+      Humidity (%)   27025                  0.000         0.000              0.00
+      Solar (W/m²)   13519                  0.000         0.000              0.00
+          UV index   13544                 34.805         0.000              0.04
+ Wind speed (km/h)  270511                  0.000         0.000              0.00
+Wind direction (°)  270511                 97.518        -1.303              9.00
+  Wind gust (km/h)   13516                  0.000         0.000              0.00
+Reclasificaciones de tipo: [('DESCONOCIDO', 'LEAF_SOIL', 1), ('DESCONOCIDO', 'SOLAR_CELL', 1), ('LEAF_MOISTURE', 'RAIN_COUNTER', 67633)]
+  -> Figure_E1_Protocol_Correction.pdf
+
+=== E2 Deriva de frecuencia ===
+{'media_hz': np.float64(2604.651), 'sd_hz': np.float64(420.3613), 'media_ppm': np.float64(2.8466), 'sd_ppm': np.float64(0.4594), 'p01': np.float64(1727.08), 'p99': np.float64(3355.24), 'r_ext': np.float64(0.903), 'p_ext': np.float64(0.0), 'pend_ext': np.float64(78.5291), 'r_int': np.float64(-0.3756), 'p_int': np.float64(0.0), 'pend_int': np.float64(-86.8743), 'n': 480}
+  -> Figure_E2_Frequency_Drift.pdf
+
+=== E3 Calidad del enlace ===
+Variable climática              Indicador  rho Spearman     p
+       Temperatura            PDR horaria         0.065 0.318
+       Temperatura Detecciones falsas/min         0.106 0.102
+           Humedad            PDR horaria        -0.195 0.002
+           Humedad Detecciones falsas/min         0.036 0.583
+         Radiación            PDR horaria         0.217 0.001
+         Radiación Detecciones falsas/min        -0.035 0.586
+            Viento            PDR horaria        -0.037 0.567
+            Viento Detecciones falsas/min        -0.002 0.975
+t              0       1       2       3       4       5       6       7       8       9       10      11      12      13     14      15      16      17      18      19      20      21      22      23
+pdr         98.64   98.73   98.96   99.03   98.93   98.99   98.47   98.97   99.00   98.96   99.05   98.98   99.01   99.11   99.0   99.04   98.85   98.83   98.93   98.87   98.87   98.84   98.76   98.78
+ruido_min  234.65  235.39  234.42  234.96  234.22  235.09  233.44  232.81  235.64  234.49  234.96  234.57  234.16  234.03  236.0  234.52  235.48  234.96  235.47  235.09  236.60  233.81  234.03  235.54
+  -> Figure_E3_Link_Quality_Daily.pdf
+
+=== E4 Tiempos de llegada ===
+{'periodo': np.float64(2.562), 'periodo_media': np.float64(2.5625), 'jitter_ms': np.float64(0.9031), 'teo': 2.5625, 'n': 332792, 'pct_consecutivas': np.float64(98.9038), 'perdidas': 4385, 'hueco_max_s': np.float64(221.8642)}
+TEMPERATURE      10.25
+RAIN_COUNTER     10.25
+RAIN_RATE        10.25
+HUMIDITY         41.00
+SOLAR_RAD        51.25
+UV_INDEX         51.25
+VIENTO_RAFAGA    51.25
+  -> Figure_E4_Frame_Timing.pdf
+
+=== E5 Extremos y VPD ===
+                     Variable   MAE   RMSE   Bias     r    R2  pendiente   N
+         Max temperature (°C) 0.144  0.170  0.033 0.999 0.999      0.999 480
+         Min temperature (°C) 0.145  0.169  0.033 0.999 0.998      0.999 480
+   Max solar radiation (W/m²) 2.661 15.666  2.573 0.999 0.997      1.009 480
+                 Max UV index 0.050  0.093  0.049 1.000 1.000      1.022 480
+        Max wind speed (km/h) 1.022  1.292 -1.019 0.993 0.987      0.886 480
+Vapour pressure deficit (kPa) 0.011  0.014  0.003 1.000 1.000      1.001 480
+  -> Figure_E5_Extremes_VPD.pdf
+
+=== E6 Dirección del viento ===
+Desfases: ago original 61 min, ago corregida 60 min, nov 0 min
+v2.3 original (Aug-Sep): N=277 exacto=56.7% ±1=91.7% sesgo medio=+1.5°
+v2.3 corrected (Aug-Sep): N=279 exacto=77.4% ±1=95.3% sesgo medio=-3.0°
+v3.2 (Nov 7-16): N=458 exacto=78.2% ±1=94.3% sesgo medio=-3.1°
+  -> Figure_E6_Wind_Direction.pdf
+
+Listo: ../figuras_nov_7a16/analisis_extra

@@ -1,0 +1,17 @@
+﻿,valor
+Periodo CSV,2026-11-07 00:05:00 -> 2026-11-17 00:00:00
+Paso de muestreo (min),5
+Registros escritos,2880
+Registros posibles en el periodo,2880
+Cobertura de escritura (%),100.0
+"Registros vacíos (sin RF, escritos como NaN)",0
+Registros con dato válido,2880
+Disponibilidad válida (% del periodo),100.0
+Registros congelados (racha >=5 idénticos),0
+Picos QC Temp_C,0
+Picos QC Humedad_%,0
+Picos QC Viento_kmh,0
+Picos QC Rafaga_kmh,1
+Huecos sin escritura > 5 min,0
+Hueco máximo (h),0
+Días completos (100 % válido),9
