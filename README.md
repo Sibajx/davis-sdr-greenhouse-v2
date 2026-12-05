@@ -4,7 +4,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.2.0-informational.svg)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-%E2%89%A53.9_stdlib_only-blue.svg)](pyproject.toml)
-[![Paper](https://img.shields.io/badge/Paper_(Version_2)-draft_manuscript-orange.svg)](paper/campana_noviembre_2026/)
 [![Version 1.0](https://img.shields.io/badge/Version_1.0-IJSAMI_Vol._20,_2026-lightgrey.svg)](https://github.com/Sibajx/davis-sdr-greenhouse)
 
 A low-cost SDR edge receiver that decodes the 915 MHz radio telemetry of a Davis Vantage Pro 2 weather station on a Raspberry Pi 5. It stores the data locally and serves it through a real-time web dashboard for monitoring a greenhouse drying system.
@@ -13,8 +12,7 @@ This is the **main repository** of the project. **Version 2** is the system in c
 
 ---
 
-## 📄 Manuscript & validation campaign (Version 2)
-* **Manuscript (draft):** *Low-Cost Radio Acquisition of Weather Telemetry for the Control of Solar Greenhouse Dryers*. A new article on Version 2, separate from the Version 1.0 article. The title and content may change before publication. © 2026 the authors, all rights reserved
+## 📄 Validation campaign (Version 2)
 * **Period:** November 7–16, 2026 (10 full days, 5-min records)
 * **Reference:** official Davis Vantage Pro 2 console archive (WeatherLink, 30 min)
 * **Data, scripts, figures and tables:** [`paper/campana_noviembre_2026/`](paper/campana_noviembre_2026/)
@@ -132,7 +130,7 @@ To reproduce the campaign tables and figures, follow [`paper/campana_noviembre_2
 ---
 
 ## 📚 How to cite
-If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). The Version 2 article is a draft manuscript (all rights reserved); its reference will be added here once published. For the architecture and the first validation, also cite the Version 1.0 article:
+If you use this software, cite this repository (see [`CITATION.cff`](CITATION.cff)). A Version 2 article is in preparation; its reference will be added here once published. For the architecture and the first validation, also cite the Version 1.0 article:
 
 > Juárez-Rosales, M. U., Ramírez-Sibaja, A., Cruz-Martínez, M. S., Nicolas-Bautista, H. D., Sánchez-Domínguez, D., & Hernández-Flores, O. A. (2026). A Low-Cost SDR-Based Edge IoT Architecture for Real-Time Decoding of Weather Telemetry in Cyber-Physical Greenhouse Drying Systems. *International Journal of Sustainable Agricultural Management and Informatics*, 20. Code and data: [Sibajx/davis-sdr-greenhouse](https://github.com/Sibajx/davis-sdr-greenhouse) (Version 1.0).
 
