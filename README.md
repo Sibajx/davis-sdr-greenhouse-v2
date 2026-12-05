@@ -1,4 +1,4 @@
-# davis-sdr-greenhouse · v3
+# davis-sdr-greenhouse · v2
 
 **Receptor Davis Vantage Pro 2 vía RTL-SDR + dashboard web en tiempo real, para invernadero.**
 
