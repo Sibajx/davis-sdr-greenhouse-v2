@@ -11,6 +11,7 @@ Seguridad (el sitio queda expuesto a internet vía Cloudflare):
 """
 import hashlib
 import hmac
+import ipaddress
 import re
 import secrets
 import sqlite3
@@ -28,6 +29,7 @@ MAX_INTENTOS_CLAVE_ACTUAL = 5  # fallos de la clave actual al cambiarla, por usu
 BLOQUEO_SEG = 15 * 60
 SESION_MAX_SEG = 7 * 86400   # vida máxima aunque la sesión se renueve sin parar
 MAX_CLAVES_FALLOS = 5000     # tope del registro de fallos en memoria
+MAX_DISPOSITIVOS = 20        # dispositivos recordados por usuario
 _RE_USUARIO = re.compile(r"^[a-zA-Z0-9._-]{3,32}$")
 
 _ESQUEMA = """
@@ -59,6 +61,11 @@ CREATE TABLE IF NOT EXISTS auditoria (
     detalle TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_auditoria_ts ON auditoria(ts);
+CREATE TABLE IF NOT EXISTS dispositivos (
+    token_sha TEXT PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    creado REAL NOT NULL
+);
 """
 
 
@@ -79,6 +86,20 @@ def verificar_clave(clave: str, guardado: str) -> bool:
 
 # hash señuelo para que "usuario inexistente" tarde lo mismo que "clave mala"
 _HASH_SENUELO = hash_clave(secrets.token_hex(16))
+
+
+def clave_ip(ip: str) -> str:
+    """IPv4 tal cual; IPv6 por su /64 (una conexión doméstica tiene un /64 entero: sin esto,
+    cada dirección del bloque contaría como una IP nueva para los topes)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip or ""
+    if a.version == 6:
+        if a.ipv4_mapped:
+            return str(a.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return str(a)
 
 
 def validar_clave_nueva(clave: str) -> Optional[str]:
@@ -233,28 +254,56 @@ class Autenticador:
         return f[0] >= tope
 
     def _registrar_fallo(self, clave: str, ahora: float) -> None:
-        if len(self._fallos) >= MAX_CLAVES_FALLOS:   # purga: primero lo vencido, luego lo más viejo
+        if clave not in self._fallos and len(self._fallos) >= MAX_CLAVES_FALLOS:
+            # Purga: primero lo vencido; luego lo más viejo que NO esté bloqueando (si se soltara
+            # un bloqueo, llenar el registro con basura serviría para seguir probando claves).
             for k in [k for k, v in self._fallos.items() if ahora - v[1] > BLOQUEO_SEG]:
                 self._fallos.pop(k, None)
-            while len(self._fallos) >= MAX_CLAVES_FALLOS:
-                self._fallos.pop(min(self._fallos, key=lambda k: self._fallos[k][1]))
+            if len(self._fallos) >= MAX_CLAVES_FALLOS:
+                vivos = sorted((v[1], k) for k, v in self._fallos.items() if v[0] < MAX_INTENTOS)
+                sobran = len(self._fallos) - MAX_CLAVES_FALLOS + 1
+                if len(vivos) < sobran:   # casi todo está bloqueando: se falla cerrado
+                    raise PermissionError("Demasiados intentos. Espera 15 minutos.")
+                for _, k in vivos[:sobran]:
+                    self._fallos.pop(k, None)
         f = self._fallos.get(clave)
         if not f or ahora - f[1] > BLOQUEO_SEG:
             self._fallos[clave] = [1, ahora]
         else:
             f[0] += 1
 
-    def iniciar_sesion(self, usuario: str, clave: str, ip: str) -> dict:
-        """Devuelve {'token','csrf','usuario'} o lanza PermissionError con mensaje genérico."""
+    def _dispositivo_conocido(self, nombre: str, dispositivo: Optional[str]) -> bool:
+        if not dispositivo:
+            return False
+        with self._con() as c:
+            return c.execute("SELECT 1 FROM dispositivos d JOIN usuarios u ON u.id=d.usuario_id "
+                             "WHERE d.token_sha=? AND u.usuario=?",
+                             (hashlib.sha256(dispositivo.encode()).hexdigest(), nombre)).fetchone() is not None
+
+    def _recordar_dispositivo(self, c, uid: int, ahora: float) -> str:
+        token = secrets.token_urlsafe(32)
+        c.execute("INSERT INTO dispositivos (token_sha, usuario_id, creado) VALUES (?,?,?)",
+                  (hashlib.sha256(token.encode()).hexdigest(), uid, ahora))
+        c.execute("DELETE FROM dispositivos WHERE usuario_id=? AND token_sha NOT IN (SELECT token_sha FROM "
+                  "dispositivos WHERE usuario_id=? ORDER BY creado DESC LIMIT ?)", (uid, uid, MAX_DISPOSITIVOS))
+        return token
+
+    def iniciar_sesion(self, usuario: str, clave: str, ip: str, dispositivo: Optional[str] = None) -> dict:
+        """Devuelve {'token','csrf','usuario','dispositivo'} o lanza PermissionError con mensaje genérico.
+        `dispositivo` es la cookie que se entrega tras un login correcto: un dispositivo que ya
+        entró antes no queda sujeto al tope por cuenta, así nadie puede dejar fuera al dueño."""
         ahora = time.time()
         # Tres contadores: usuario+IP (5), IP (20) y cuenta desde cualquier IP (30).
         # Fallar 5 veces con el nombre del admin desde una IP no lo deja fuera desde otra;
         # el de IP frena a quien prueba muchos usuarios, y el de cuenta a quien rota IPs.
-        nombre = (usuario or "").lower()
-        ku, ki, kc = f"u:{nombre}|{ip}", f"ip:{ip}", f"c:{nombre}"
+        nombre, kip = (usuario or "").lower(), clave_ip(ip)
+        ku, ki, kc = f"u:{nombre}|{kip}", f"ip:{kip}", f"c:{nombre}"
+        topes = [(ku, MAX_INTENTOS, "usuario_ip"), (ki, MAX_INTENTOS_IP, "ip")]
+        conocido = self._dispositivo_conocido(nombre, dispositivo)
+        if not conocido:
+            topes.append((kc, MAX_INTENTOS_CUENTA, "cuenta"))
         with self._lock:
-            for k, tope, motivo in ((ku, MAX_INTENTOS, "usuario_ip"), (ki, MAX_INTENTOS_IP, "ip"),
-                                    (kc, MAX_INTENTOS_CUENTA, "cuenta")):
+            for k, tope, motivo in topes:
                 if self._bloqueado(k, ahora, tope):
                     self.auditar("login_bloqueado", usuario, ip, motivo)
                     raise PermissionError("Demasiados intentos. Espera 15 minutos.")
@@ -270,6 +319,7 @@ class Autenticador:
             raise PermissionError("Usuario o contraseña incorrectos")
         with self._lock:
             self._fallos.pop(ku, None)
+            self._fallos.pop(f"cc:{r['id']}", None)   # entrar con la clave prueba que es el dueño
             for k in (ki, kc):   # un login correcto no gasta el cupo de la IP ni el de la cuenta
                 f = self._fallos.get(k)
                 if f and f[0] > 0:
@@ -280,8 +330,9 @@ class Autenticador:
             c.execute("INSERT INTO sesiones (token_sha, usuario_id, csrf, creada, expira, ip) VALUES (?,?,?,?,?,?)",
                       (hashlib.sha256(token.encode()).hexdigest(), r["id"], csrf, ahora, ahora + self.duracion, ip))
             c.execute("UPDATE usuarios SET ultimo_acceso=? WHERE id=?", (ahora, r["id"]))
+            disp = dispositivo if conocido else self._recordar_dispositivo(c, r["id"], ahora)
         self.auditar("login", r["usuario"], ip)
-        return {"token": token, "csrf": csrf, "usuario": self._publico(r)}
+        return {"token": token, "csrf": csrf, "usuario": self._publico(r), "dispositivo": disp}
 
     def sesion(self, token: Optional[str]) -> Optional[dict]:
         if not token or len(token) > 100:

@@ -91,7 +91,7 @@ Details and evidence: [`docs/reporte_davis.md`](docs/reporte_davis.md) and the [
 davis_monitor/   receiver: runs and supervises rtldavis, decodes, stores CSV + SQLite, Telegram alerts
 davis_web/       web dashboard (Python standard library server + local ECharts)
 davis            launcher: services + text UI
-tests/           85 automated tests (CI on GitHub Actions)
+tests/           90 automated tests (CI on GitHub Actions)
 deploy/          systemd units, installers, Cloudflare Tunnel, udev rule, rtldavis CRC patch
 docs/            full guide, technical report, roadmap (Spanish)
 paper/           Version 2 validation campaign: data, scripts, figures, tables
