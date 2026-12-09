@@ -27,6 +27,7 @@ from .auth import Autenticador
 logger = logging.getLogger("DavisWeb")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 COOKIE = "davis_sesion"
+COOKIE_DISPOSITIVO = "davis_disp"   # dispositivo que ya entró: no lo frena el tope por cuenta
 MAX_CUERPO = 64 * 1024
 
 # ---- protección del sitio público (la Pi también es el receptor: no puede saturarse)
@@ -113,9 +114,9 @@ class Manejador(BaseHTTPRequestHandler):
             return self.headers.get("CF-Connecting-IP") or self.client_address[0]
         return self.client_address[0]
 
-    def token(self):
+    def token(self, nombre: str = COOKIE):
         c = SimpleCookie(self.headers.get("Cookie", ""))
-        return c[COOKIE].value if COOKIE in c else None
+        return c[nombre].value if nombre in c else None
 
     def sesion(self):
         if not hasattr(self, "_sesion"):
@@ -168,7 +169,8 @@ class Manejador(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(cuerpo)))
         self.send_header("Cache-Control", cache)
         for k, v in {**CABECERAS_SEGURIDAD, **extra}.items():
-            self.send_header(k, v)
+            for x in (v if isinstance(v, list) else [v]):   # lista → cabecera repetida (Set-Cookie)
+                self.send_header(k, x)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(cuerpo)
@@ -341,13 +343,16 @@ def ep_login(h, q):
     if not sem.acquire(timeout=LOGIN_ESPERA_SEG):
         raise ErrorHTTP(503, "Servidor ocupado, intenta de nuevo en unos segundos")
     try:
-        r = h.auth.iniciar_sesion(str(d.get("usuario", ""))[:64], str(d.get("clave", ""))[:256], h.ip())
+        r = h.auth.iniciar_sesion(str(d.get("usuario", ""))[:64], str(d.get("clave", ""))[:256], h.ip(),
+                                  (h.token(COOKIE_DISPOSITIVO) or "")[:64] or None)
     except PermissionError as e:
         raise ErrorHTTP(401, str(e))
     finally:
         sem.release()
     u = dict(r["usuario"], csrf=r["csrf"])
-    h.json({"usuario": u}, extra={"Set-Cookie": h.cookie_sesion(r["token"], int(h.auth.duracion))})
+    seg = "; Secure" if ajustes.COOKIE_SEGURA else ""
+    disp = f"{COOKIE_DISPOSITIVO}={r['dispositivo']}; Path=/api/login; HttpOnly; SameSite=Strict; Max-Age=31536000{seg}"
+    h.json({"usuario": u}, extra={"Set-Cookie": [h.cookie_sesion(r["token"], int(h.auth.duracion)), disp]})
 
 
 def ep_logout(h, q):

@@ -4,6 +4,10 @@
 
 ### Seguridad
 - **Login con tres topes:** 5 fallos por usuario+IP, 20 por IP (antes 5: cinco errores en el laboratorio, que sale por una sola IP, bloqueaban a todos) y 30 por cuenta desde cualquier IP (frena a quien rota IPs). El motivo del bloqueo queda en la bitácora.
+- **Dispositivo conocido:** tras un login correcto se entrega la cookie `davis_disp` (HttpOnly, solo para `/api/login`, un año). Desde ese navegador el tope por cuenta no aplica, así que nadie puede dejar fuera al dueño llenando ese tope.
+- Las IPv6 cuentan por su bloque /64: rotar direcciones dentro de una conexión ya no da intentos nuevos.
+- El registro de fallos ya no suelta un bloqueo activo cuando se llena; si todo está bloqueando, falla cerrado.
+- Volver a iniciar sesión reinicia el tope de la contraseña actual.
 - **Cambio de la propia contraseña:** usa el mismo tope de scrypt simultáneos que el login, y tras 5 fallos de la contraseña actual responde 401 y cierra la sesión (una cookie robada ya no sirve para adivinarla).
 - **Último administrador:** editar y eliminar usuarios toman el candado de escritura (`BEGIN IMMEDIATE`) antes de contar administradores; dos admins que se quitan el rol a la vez ya no dejan el sistema sin ninguno.
 - `.gitignore` cubre `.env`, `*.pem`, `*.key`, `*.db`, `*.sqlite*`, `credentials*.json` y `respaldos/` aunque estén fuera de `datos/`.
