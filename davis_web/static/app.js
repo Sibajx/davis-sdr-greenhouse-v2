@@ -663,7 +663,6 @@ function pintarSesion() {
   $("#menu-usuario").classList.toggle("oculto", !u);
   $$(".solo-admin").forEach((x) => x.classList.toggle("oculto", !(u && u.rol === "admin")));
   if (u) $("#btn-usuario").textContent = `${u.nombre || u.usuario} ▾`;
-  marcaAgua();
   if (u && u.cambiar_clave) { $("#clave-nota").textContent = "El administrador pidió que cambies tu contraseña."; abrirModal("#modal-clave"); }
   if (!u && S.tab === "usuarios") location.hash = "#vivo";
 }
@@ -701,24 +700,12 @@ function irA(tab) {
 
 // ====================================================================== protección de contenido
 // Un sitio web NO puede impedir una captura o grabación hecha por el sistema operativo o
-// por otro dispositivo. Esto es disuasorio: marca de agua (con el usuario si hay sesión),
-// impresión deshabilitada, se borra el portapapeles al pulsar ImprPant y, en las secciones
-// privadas, el contenido se oculta mientras la ventana no tiene el foco.
+// por otro dispositivo. Esto es disuasorio: impresión deshabilitada, se borra el portapapeles
+// al pulsar ImprPant y, en las secciones privadas, el contenido se oculta mientras la ventana
+// no tiene el foco.
 const TABS_PRIVADAS = ["promediado", "consultor", "usuarios"];
 
-function marcaAgua() {
-  const quien = S.usuario ? `${S.usuario.usuario} · ` : "";
-  const txt = `${quien}${location.host} · ${new Date().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}`
-    .replace(/[<>&'"]/g, "");
-  const op = S.usuario ? 0.11 : 0.06;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='240'><text x='210' y='120' text-anchor='middle' ` +
-    `transform='rotate(-22 210 120)' fill='rgba(140,155,175,${op})' font-family='system-ui,sans-serif' font-size='15'>${txt}</text></svg>`;
-  $("#marca-agua").style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
 function protegerContenido() {
-  marcaAgua();
-  setInterval(marcaAgua, 60000);
   const ocultar = (si) => $("#protector").classList.toggle("oculto", !si);
   window.addEventListener("blur", () => { if (S.usuario && TABS_PRIVADAS.includes(S.tab)) ocultar(true); });
   window.addEventListener("focus", () => ocultar(false));
