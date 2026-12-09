@@ -33,7 +33,7 @@ from .alertas import Notificador, calcular_backoff
 from .rutas import Rutas
 
 logger = logging.getLogger("DavisMonitor")
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 MAX_VUELCOS_POR_TRAMA = 30  # salto mayor = contador re-sincronizado, no lluvia real
 
 

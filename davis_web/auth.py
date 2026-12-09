@@ -21,7 +21,10 @@ from typing import Optional
 
 ROLES = ("admin", "usuario")
 MIN_LARGO_CLAVE = 10
-MAX_INTENTOS = 5
+MAX_INTENTOS = 5             # fallos por usuario+IP
+MAX_INTENTOS_IP = 20         # fallos por IP (el lab sale por 1 sola IP: con 5 se bloqueaba a todos)
+MAX_INTENTOS_CUENTA = 30     # fallos por cuenta desde cualquier IP (frena a quien rota IPs)
+MAX_INTENTOS_CLAVE_ACTUAL = 5  # fallos de la clave actual al cambiarla, por usuario
 BLOQUEO_SEG = 15 * 60
 SESION_MAX_SEG = 7 * 86400   # vida máxima aunque la sesión se renueve sin parar
 MAX_CLAVES_FALLOS = 5000     # tope del registro de fallos en memoria
@@ -156,6 +159,9 @@ class Autenticador:
 
     def actualizar(self, uid: int, rol: str = None, activo: bool = None, nombre: str = None) -> None:
         with self._con() as c:
+            # BEGIN IMMEDIATE toma el candado de escritura ANTES de contar admins: dos admins que
+            # se quitan el rol a la vez ya no pueden ver los dos "quedan 2" y dejar el sistema sin admin.
+            c.execute("BEGIN IMMEDIATE")
             actual = c.execute("SELECT rol, activo FROM usuarios WHERE id=?", (uid,)).fetchone()
             if not actual:
                 raise ValueError("Usuario no encontrado")
@@ -176,6 +182,7 @@ class Autenticador:
 
     def eliminar(self, uid: int) -> None:
         with self._con() as c:
+            c.execute("BEGIN IMMEDIATE")   # ver actualizar()
             r = c.execute("SELECT rol, activo FROM usuarios WHERE id=?", (uid,)).fetchone()
             if not r:
                 raise ValueError("Usuario no encontrado")
@@ -197,19 +204,33 @@ class Autenticador:
             r = c.execute("SELECT hash FROM usuarios WHERE id=?", (uid,)).fetchone()
         return verificar_clave(clave or "", r["hash"] if r else _HASH_SENUELO) and r is not None
 
+    def verificar_actual(self, uid: int, clave: str) -> bool:
+        """Como `verificar`, pero con tope de fallos por usuario (para cambiar la propia clave).
+        Lanza PermissionError al pasar el tope: con una cookie robada no se puede adivinar la clave."""
+        k, ahora = f"cc:{uid}", time.time()
+        with self._lock:
+            if self._bloqueado(k, ahora, MAX_INTENTOS_CLAVE_ACTUAL):
+                raise PermissionError("Demasiados intentos. Inicia sesión de nuevo en 15 minutos.")
+            self._registrar_fallo(k, ahora)   # cuenta antes de scrypt, igual que el login
+        ok = self.verificar(uid, clave)
+        if ok:
+            with self._lock:
+                self._fallos.pop(k, None)
+        return ok
+
     def hay_usuarios(self) -> bool:
         with self._con() as c:
             return c.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0] > 0
 
     # ------------------------------------------------------------ login / sesiones
-    def _bloqueado(self, clave: str, ahora: float) -> bool:
+    def _bloqueado(self, clave: str, ahora: float, tope: int = MAX_INTENTOS) -> bool:
         f = self._fallos.get(clave)
         if not f:
             return False
         if ahora - f[1] > BLOQUEO_SEG:
             self._fallos.pop(clave, None)
             return False
-        return f[0] >= MAX_INTENTOS
+        return f[0] >= tope
 
     def _registrar_fallo(self, clave: str, ahora: float) -> None:
         if len(self._fallos) >= MAX_CLAVES_FALLOS:   # purga: primero lo vencido, luego lo más viejo
@@ -226,17 +247,21 @@ class Autenticador:
     def iniciar_sesion(self, usuario: str, clave: str, ip: str) -> dict:
         """Devuelve {'token','csrf','usuario'} o lanza PermissionError con mensaje genérico."""
         ahora = time.time()
-        # Bloqueo por usuario+IP (no solo por usuario): fallar con el nombre del admin desde
-        # otra IP ya no lo deja fuera a él. El tope global por IP sigue frenando a quien adivina.
-        ku, ki = f"u:{(usuario or '').lower()}|{ip}", f"ip:{ip}"
+        # Tres contadores: usuario+IP (5), IP (20) y cuenta desde cualquier IP (30).
+        # Fallar 5 veces con el nombre del admin desde una IP no lo deja fuera desde otra;
+        # el de IP frena a quien prueba muchos usuarios, y el de cuenta a quien rota IPs.
+        nombre = (usuario or "").lower()
+        ku, ki, kc = f"u:{nombre}|{ip}", f"ip:{ip}", f"c:{nombre}"
         with self._lock:
-            if self._bloqueado(ku, ahora) or self._bloqueado(ki, ahora):
-                self.auditar("login_bloqueado", usuario, ip)
-                raise PermissionError("Demasiados intentos. Espera 15 minutos.")
+            for k, tope, motivo in ((ku, MAX_INTENTOS, "usuario_ip"), (ki, MAX_INTENTOS_IP, "ip"),
+                                    (kc, MAX_INTENTOS_CUENTA, "cuenta")):
+                if self._bloqueado(k, ahora, tope):
+                    self.auditar("login_bloqueado", usuario, ip, motivo)
+                    raise PermissionError("Demasiados intentos. Espera 15 minutos.")
             # El intento cuenta ANTES de scrypt: así N logins en paralelo no pasan
             # todos el chequeo de bloqueo a la vez (antes se probaban N claves en vez de 5).
-            self._registrar_fallo(ku, ahora)
-            self._registrar_fallo(ki, ahora)
+            for k in (ku, ki, kc):
+                self._registrar_fallo(k, ahora)
         with self._con() as c:
             r = c.execute("SELECT * FROM usuarios WHERE usuario=?", (usuario or "",)).fetchone()
         ok = verificar_clave(clave or "", r["hash"] if r else _HASH_SENUELO) and r is not None and r["activo"]
@@ -245,9 +270,10 @@ class Autenticador:
             raise PermissionError("Usuario o contraseña incorrectos")
         with self._lock:
             self._fallos.pop(ku, None)
-            f = self._fallos.get(ki)   # un login correcto no gasta el cupo de la IP
-            if f and f[0] > 0:
-                f[0] -= 1
+            for k in (ki, kc):   # un login correcto no gasta el cupo de la IP ni el de la cuenta
+                f = self._fallos.get(k)
+                if f and f[0] > 0:
+                    f[0] -= 1
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
         with self._con() as c:
             c.execute("DELETE FROM sesiones WHERE expira < ?", (ahora,))

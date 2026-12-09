@@ -363,7 +363,17 @@ def ep_cambiar_mi_clave(h, q):
     s = h.requiere()
     h.verificar_csrf(s)
     d = h.cuerpo_json()
-    if not h.auth.verificar(s["id"], str(d.get("actual", ""))[:256]):
+    if not LOGINS_SIMULTANEOS.acquire(timeout=LOGIN_ESPERA_SEG):   # scrypt: mismo tope que el login
+        raise ErrorHTTP(503, "Servidor ocupado, intenta de nuevo en unos segundos")
+    try:
+        ok = h.auth.verificar_actual(s["id"], str(d.get("actual", ""))[:256])
+    except PermissionError as e:   # demasiados fallos: se cierra la sesión (puede ser una cookie robada)
+        h.auth.cerrar_sesion(h.token())
+        h.auth.auditar("cambio_clave_bloqueado", s["usuario"], h.ip())
+        raise ErrorHTTP(401, str(e))
+    finally:
+        LOGINS_SIMULTANEOS.release()
+    if not ok:
         h.auth.auditar("cambio_clave_fallido", s["usuario"], h.ip())
         raise ErrorHTTP(400, "La contraseña actual no es correcta")
     h.auth.cambiar_clave(s["id"], str(d.get("nueva", "")))

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.2 — 2026-12-09
+
+### Seguridad
+- **Login con tres topes:** 5 fallos por usuario+IP, 20 por IP (antes 5: cinco errores en el laboratorio, que sale por una sola IP, bloqueaban a todos) y 30 por cuenta desde cualquier IP (frena a quien rota IPs). El motivo del bloqueo queda en la bitácora.
+- **Cambio de la propia contraseña:** usa el mismo tope de scrypt simultáneos que el login, y tras 5 fallos de la contraseña actual responde 401 y cierra la sesión (una cookie robada ya no sirve para adivinarla).
+- **Último administrador:** editar y eliminar usuarios toman el candado de escritura (`BEGIN IMMEDIATE`) antes de contar administradores; dos admins que se quitan el rol a la vez ya no dejan el sistema sin ninguno.
+- `.gitignore` cubre `.env`, `*.pem`, `*.key`, `*.db`, `*.sqlite*`, `credentials*.json` y `respaldos/` aunque estén fuera de `datos/`.
+
 ## 2.2.1 — 2026-12-09
 
 ### Cambiado
