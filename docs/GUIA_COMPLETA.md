@@ -578,7 +578,6 @@ Porta el método de `generar_prueba_promediado_davis.py` (validado contra el WiF
 - No se puede eliminar ni degradar al último administrador. Desactivar una cuenta o cambiarle la clave cierra sus sesiones.
 - Las cuentas, sesiones y bitácora están en `datos/web/usuarios.db`.
 - **Capturas de pantalla:** ningún sitio web puede impedir una captura hecha por el sistema operativo, una grabación de pantalla o una foto con otro teléfono. Lo que sí hace el dashboard es disuadir y dejar rastro:
-  - marca de agua en toda la página (el usuario y la hora si hay sesión);
   - impresión deshabilitada (Ctrl+P y vista de impresión);
   - ImprPant borra el portapapeles y oculta la página un momento;
   - sin menú contextual ni arrastre sobre las gráficas;
