@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 — 2026-12-09
+
+### Agregado
+- **Copia de respaldos fuera de la Pi** (Cloudflare R2), cifrada en la Pi con `rclone crypt`: config `respaldo_remoto`, opción `--subir` y script `deploy/configurar_respaldo_remoto.sh`. Sube con `--ignore-existing`, así que nunca sobrescribe ni borra nada remoto. El bucket lleva una regla de retención de 30 días que nadie puede saltarse desde la Pi. Se reintenta cada hora y avisa por Telegram como mucho una vez al día. Guía en `docs/GUIA_COMPLETA.md`, sección 14.1.
+
 ## 2.2.2 — 2026-12-09
 
 ### Seguridad

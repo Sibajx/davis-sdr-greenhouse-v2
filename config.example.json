@@ -26,6 +26,7 @@
   "comprimir_historial_resumen": true,
 
   "dir_respaldos_extra": "",
+  "respaldo_remoto": "",
 
   "telegram_env": "~/.config/sibajx-bot/telegram.env",
   "webhook_url": "",
