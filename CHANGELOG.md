@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1 — 2026-12-09
+
+### Cambiado
+- Se quitó la marca de agua del dashboard. Se mantienen las demás medidas disuasorias (impresión deshabilitada, ImprPant, menú contextual y ocultar las secciones privadas sin foco) y el pie con usuario y fecha en los PNG descargados.
+
 ## 2.2.0 — 2026-11-03
 
 ### Agregado

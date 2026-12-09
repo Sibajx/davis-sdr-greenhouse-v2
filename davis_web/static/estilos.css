@@ -200,7 +200,6 @@ details.explicacion summary { cursor: pointer; } details.explicacion ul { margin
 .estado-ok { color: var(--ok); } .estado-mal { color: var(--error); } .estado-medio { color: var(--alerta); }
 
 /* ---------- protección de contenido (disuasoria: un navegador no puede impedir capturas del sistema) ---------- */
-.marca-agua { position: fixed; inset: 0; pointer-events: none; z-index: 40; background-repeat: repeat; }
 .grafica .lienzo, .grafica-grande, .tarjeta { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .protector { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; backdrop-filter: blur(22px);
   background: color-mix(in srgb, var(--fondo) 70%, transparent); }
