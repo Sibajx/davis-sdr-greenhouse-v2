@@ -134,6 +134,89 @@ class TestAuth(unittest.TestCase):
             with self.assertRaises(ValueError):
                 f()
 
+    def test_tope_por_ip_mas_alto_que_por_usuario(self):
+        """5 fallos desde la IP del lab con usuarios inventados ya no bloquean a todo el lab."""
+        for i in range(A.MAX_INTENTOS):
+            self._intento(f"inventado{i}", "mala-clave-xx", "4.4.4.4")
+        self.assertIn("token", self.a.iniciar_sesion("jefa", "Clave-segura-1", "4.4.4.4"))
+        for i in range(A.MAX_INTENTOS_IP):
+            self._intento(f"otro{i}", "mala-clave-xx", "4.4.4.5")
+        with self.assertRaisesRegex(PermissionError, "Demasiados"):
+            self.a.iniciar_sesion("jefa", "Clave-segura-1", "4.4.4.5")
+
+    def test_tope_por_cuenta_desde_muchas_ips(self):
+        """Quien rota IPs no prueba claves sin límite contra una cuenta."""
+        for i in range(A.MAX_INTENTOS_CUENTA):
+            self._intento("jefa", "mala-clave-xx", f"20.0.0.{i}")
+        with self.assertRaisesRegex(PermissionError, "Demasiados"):
+            self.a.iniciar_sesion("jefa", "Clave-segura-1", "30.0.0.1")
+
+    def test_dispositivo_conocido_no_queda_fuera_por_tope_de_cuenta(self):
+        """A5: quien llena el tope de la cuenta desde muchas IPs no deja fuera al dueño en su dispositivo."""
+        disp = self.a.iniciar_sesion("jefa", "Clave-segura-1", "1.1.1.1")["dispositivo"]
+        for i in range(A.MAX_INTENTOS_CUENTA):
+            self._intento("jefa", "mala-clave-xx", f"21.0.0.{i}")
+        r = self.a.iniciar_sesion("jefa", "Clave-segura-1", "40.0.0.1", disp)
+        self.assertEqual(r["dispositivo"], disp)
+        with self.assertRaisesRegex(PermissionError, "Demasiados"):   # sin la cookie sigue frenado
+            self.a.iniciar_sesion("jefa", "Clave-segura-1", "40.0.0.2", "inventado")
+
+    def test_registro_lleno_no_suelta_un_bloqueo(self):
+        """A6: llenar el registro de fallos con basura no borra el contador de la cuenta atacada."""
+        for i in range(A.MAX_INTENTOS_CUENTA):
+            self._intento("jefa", "mala-clave-xx", f"22.0.0.{i}")
+        ahora = time.time()
+        self.a._fallos.update({f"ip:basura{i}": [1, ahora] for i in range(A.MAX_CLAVES_FALLOS)})
+        for i in range(50):
+            self._intento(f"basura{i}", "x", f"23.0.{i}.1")
+        self.assertIn("c:jefa", self.a._fallos)
+        with self.assertRaisesRegex(PermissionError, "Demasiados"):
+            self.a.iniciar_sesion("jefa", "Clave-segura-1", "24.0.0.1")
+        self.assertLessEqual(len(self.a._fallos), A.MAX_CLAVES_FALLOS)
+
+    def test_ipv6_cuenta_por_bloque_64(self):
+        self.assertEqual(A.clave_ip("2001:db8:1:2:aaaa::1"), A.clave_ip("2001:db8:1:2:bbbb::9"))
+        self.assertNotEqual(A.clave_ip("2001:db8:1:2::1"), A.clave_ip("2001:db8:1:3::1"))
+        self.assertEqual(A.clave_ip("::ffff:1.2.3.4"), "1.2.3.4")
+        for i in range(A.MAX_INTENTOS):
+            self._intento("jefa", "mala-clave-xx", f"2001:db8:9:9::{i + 1}")
+        with self.assertRaisesRegex(PermissionError, "Demasiados"):
+            self.a.iniciar_sesion("jefa", "Clave-segura-1", "2001:db8:9:9::ff")
+
+    def test_login_reinicia_tope_de_clave_actual(self):
+        """A7: tras los fallos de un tercero, el dueño que vuelve a entrar sí puede cambiar su clave."""
+        uid = self.a.listar()[0]["id"]
+        for _ in range(A.MAX_INTENTOS_CLAVE_ACTUAL):
+            self.a.verificar_actual(uid, "mala-clave-xx")
+        self.a.iniciar_sesion("jefa", "Clave-segura-1", "1.1.1.1")
+        self.assertTrue(self.a.verificar_actual(uid, "Clave-segura-1"))
+
+    def test_clave_actual_con_tope(self):
+        uid = self.a.listar()[0]["id"]
+        for _ in range(A.MAX_INTENTOS_CLAVE_ACTUAL):
+            self.assertFalse(self.a.verificar_actual(uid, "mala-clave-xx"))
+        with self.assertRaises(PermissionError):
+            self.a.verificar_actual(uid, "Clave-segura-1")
+
+    def test_carrera_ultimo_admin(self):
+        """Dos admins que se desactivan uno al otro a la vez: siempre queda uno."""
+        jefa = self.a.listar()[0]["id"]
+        otro = self.a.crear_usuario("beto", "Clave-segura-3", "admin")
+        barrera, errores = threading.Barrier(2), []
+
+        def quitar(uid):
+            barrera.wait()
+            try:
+                self.a.actualizar(uid, activo=False)
+            except ValueError as e:
+                errores.append(e)
+        hilos = [threading.Thread(target=quitar, args=(u,)) for u in (jefa, otro)]
+        for t in hilos: t.start()
+        for t in hilos: t.join()
+        with self.a._con() as c:
+            self.assertEqual(self.a._admins_activos(c), 1)
+        self.assertEqual(len(errores), 1)
+
     def test_desactivar_cierra_sesiones(self):
         uid = self.a.crear_usuario("ana", "Clave-segura-2")
         r = self.a.iniciar_sesion("ana", "Clave-segura-2", "3.3.3.3")
@@ -322,6 +405,26 @@ class TestAPI(unittest.TestCase):
         st = self.pedir("/api/cuenta/clave", {"actual": "Clave-temporal-1", "nueva": "Clave-nueva-123"},
                         jar=jar, csrf=csrf)[0]
         self.assertEqual(st, 200)
+
+    def test_clave_actual_con_tope_cierra_sesion(self):
+        """Con una cookie robada no se puede adivinar la clave actual: al pasar el tope, 401 y sesión cerrada."""
+        self.auth.crear_usuario("adivina1", "Clave-adivina-1", "usuario")
+        jar = CookieJar()
+        st, _, b = self.pedir("/api/login", {"usuario": "adivina1", "clave": "Clave-adivina-1"}, jar=jar)
+        csrf = json.loads(b)["usuario"]["csrf"]
+        cods = [self.pedir("/api/cuenta/clave", {"actual": f"mala-{i}", "nueva": "Clave-nueva-456"},
+                           jar=jar, csrf=csrf)[0] for i in range(A.MAX_INTENTOS_CLAVE_ACTUAL + 1)]
+        self.assertEqual(cods, [400] * A.MAX_INTENTOS_CLAVE_ACTUAL + [401])
+        self.assertIsNone(json.loads(self.pedir("/api/sesion", jar=jar)[2])["usuario"])
+
+    def test_login_entrega_cookie_de_dispositivo(self):
+        self.auth.crear_usuario("disp1", "Clave-disp-123", "usuario")
+        jar = CookieJar()
+        self.assertEqual(self.pedir("/api/login", {"usuario": "disp1", "clave": "Clave-disp-123"}, jar=jar)[0], 200)
+        nombres = {c.name: c for c in jar}
+        self.assertIn("davis_disp", nombres)
+        self.assertEqual(nombres["davis_disp"].path, "/api/login")
+        self.assertTrue(nombres["davis_disp"].has_nonstandard_attr("HttpOnly"))
 
     def test_vars_repetidas_y_fuente_invalida(self):
         """E2: vars se deduplica y acota; una fuente desconocida es 400, no 500."""

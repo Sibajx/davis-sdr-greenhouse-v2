@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml/badge.svg)](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.2.1-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.2-informational.svg)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-%E2%89%A53.9_stdlib_only-blue.svg)](pyproject.toml)
 [![Version 1.0](https://img.shields.io/badge/Version_1.0-IJSAMI_Vol._20,_2026-lightgrey.svg)](https://github.com/Sibajx/davis-sdr-greenhouse)
 
@@ -91,7 +91,7 @@ Details and evidence: [`docs/reporte_davis.md`](docs/reporte_davis.md) and the [
 davis_monitor/   receiver: runs and supervises rtldavis, decodes, stores CSV + SQLite, Telegram alerts
 davis_web/       web dashboard (Python standard library server + local ECharts)
 davis            launcher: services + text UI
-tests/           80 automated tests (CI on GitHub Actions)
+tests/           90 automated tests (CI on GitHub Actions)
 deploy/          systemd units, installers, Cloudflare Tunnel, udev rule, rtldavis CRC patch
 docs/            full guide, technical report, roadmap (Spanish)
 paper/           Version 2 validation campaign: data, scripts, figures, tables
