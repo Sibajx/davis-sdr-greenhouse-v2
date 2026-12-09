@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml/badge.svg)](https://github.com/Sibajx/davis-sdr-greenhouse-v2/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.2.2-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-informational.svg)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/python-%E2%89%A53.9_stdlib_only-blue.svg)](pyproject.toml)
 [![Version 1.0](https://img.shields.io/badge/Version_1.0-IJSAMI_Vol._20,_2026-lightgrey.svg)](https://github.com/Sibajx/davis-sdr-greenhouse)
 
@@ -91,7 +91,7 @@ Details and evidence: [`docs/reporte_davis.md`](docs/reporte_davis.md) and the [
 davis_monitor/   receiver: runs and supervises rtldavis, decodes, stores CSV + SQLite, Telegram alerts
 davis_web/       web dashboard (Python standard library server + local ECharts)
 davis            launcher: services + text UI
-tests/           90 automated tests (CI on GitHub Actions)
+tests/           94 automated tests (CI on GitHub Actions)
 deploy/          systemd units, installers, Cloudflare Tunnel, udev rule, rtldavis CRC patch
 docs/            full guide, technical report, roadmap (Spanish)
 paper/           Version 2 validation campaign: data, scripts, figures, tables
@@ -100,7 +100,7 @@ paper/           Version 2 validation campaign: data, scripts, figures, tables
 * **Receiver:**
   * per-minute CSV (averages, extremes, dew point, VPD, vector wind direction, link quality);
   * SQLite in WAL mode with batched writes;
-  * daily verified backups.
+  * daily verified backups, with an optional encrypted off-site copy (Cloudflare R2, retention-locked).
 * **Dashboard:**
   * public pages: live readings, history, and a reception/CRC monitor;
   * with login: Davis-console averaging (30-min retrospective mean, the method validated in the Version 1.0 article) and CSV/TXT/PNG export.
