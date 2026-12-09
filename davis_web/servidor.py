@@ -27,6 +27,7 @@ from .auth import Autenticador
 logger = logging.getLogger("DavisWeb")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 COOKIE = "davis_sesion"
+COOKIE_DISPOSITIVO = "davis_disp"   # dispositivo que ya entró: no lo frena el tope por cuenta
 MAX_CUERPO = 64 * 1024
 
 # ---- protección del sitio público (la Pi también es el receptor: no puede saturarse)
@@ -113,9 +114,9 @@ class Manejador(BaseHTTPRequestHandler):
             return self.headers.get("CF-Connecting-IP") or self.client_address[0]
         return self.client_address[0]
 
-    def token(self):
+    def token(self, nombre: str = COOKIE):
         c = SimpleCookie(self.headers.get("Cookie", ""))
-        return c[COOKIE].value if COOKIE in c else None
+        return c[nombre].value if nombre in c else None
 
     def sesion(self):
         if not hasattr(self, "_sesion"):
@@ -168,7 +169,8 @@ class Manejador(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(cuerpo)))
         self.send_header("Cache-Control", cache)
         for k, v in {**CABECERAS_SEGURIDAD, **extra}.items():
-            self.send_header(k, v)
+            for x in (v if isinstance(v, list) else [v]):   # lista → cabecera repetida (Set-Cookie)
+                self.send_header(k, x)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(cuerpo)
@@ -341,13 +343,16 @@ def ep_login(h, q):
     if not sem.acquire(timeout=LOGIN_ESPERA_SEG):
         raise ErrorHTTP(503, "Servidor ocupado, intenta de nuevo en unos segundos")
     try:
-        r = h.auth.iniciar_sesion(str(d.get("usuario", ""))[:64], str(d.get("clave", ""))[:256], h.ip())
+        r = h.auth.iniciar_sesion(str(d.get("usuario", ""))[:64], str(d.get("clave", ""))[:256], h.ip(),
+                                  (h.token(COOKIE_DISPOSITIVO) or "")[:64] or None)
     except PermissionError as e:
         raise ErrorHTTP(401, str(e))
     finally:
         sem.release()
     u = dict(r["usuario"], csrf=r["csrf"])
-    h.json({"usuario": u}, extra={"Set-Cookie": h.cookie_sesion(r["token"], int(h.auth.duracion))})
+    seg = "; Secure" if ajustes.COOKIE_SEGURA else ""
+    disp = f"{COOKIE_DISPOSITIVO}={r['dispositivo']}; Path=/api/login; HttpOnly; SameSite=Strict; Max-Age=31536000{seg}"
+    h.json({"usuario": u}, extra={"Set-Cookie": [h.cookie_sesion(r["token"], int(h.auth.duracion)), disp]})
 
 
 def ep_logout(h, q):
@@ -363,7 +368,17 @@ def ep_cambiar_mi_clave(h, q):
     s = h.requiere()
     h.verificar_csrf(s)
     d = h.cuerpo_json()
-    if not h.auth.verificar(s["id"], str(d.get("actual", ""))[:256]):
+    if not LOGINS_SIMULTANEOS.acquire(timeout=LOGIN_ESPERA_SEG):   # scrypt: mismo tope que el login
+        raise ErrorHTTP(503, "Servidor ocupado, intenta de nuevo en unos segundos")
+    try:
+        ok = h.auth.verificar_actual(s["id"], str(d.get("actual", ""))[:256])
+    except PermissionError as e:   # demasiados fallos: se cierra la sesión (puede ser una cookie robada)
+        h.auth.cerrar_sesion(h.token())
+        h.auth.auditar("cambio_clave_bloqueado", s["usuario"], h.ip())
+        raise ErrorHTTP(401, str(e))
+    finally:
+        LOGINS_SIMULTANEOS.release()
+    if not ok:
         h.auth.auditar("cambio_clave_fallido", s["usuario"], h.ip())
         raise ErrorHTTP(400, "La contraseña actual no es correcta")
     h.auth.cambiar_clave(s["id"], str(d.get("nueva", "")))

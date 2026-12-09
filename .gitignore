@@ -5,3 +5,15 @@ config.json
 config.yaml
 __pycache__/
 *.pyc
+
+# Secretos y bases que nunca deben subirse (por si se dejan fuera de datos/)
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.db
+*.db-*
+*.sqlite*
+credentials*.json
+respaldos/
