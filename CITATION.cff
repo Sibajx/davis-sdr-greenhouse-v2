@@ -6,7 +6,7 @@ message: >-
   arquitectura y la primera validación, cita también el artículo de la Version 1.0.
 title: "davis-sdr-greenhouse v2: receptor Davis Vantage Pro 2 vía RTL-SDR con dashboard web"
 type: software
-version: "2.2.2"
+version: "2.3.0"
 date-released: "2026-11-03"
 license: MIT
 repository-code: "https://github.com/Sibajx/davis-sdr-greenhouse-v2"

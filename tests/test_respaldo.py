@@ -83,5 +83,56 @@ class TestRespaldo(unittest.TestCase):
         self.assertGreaterEqual(len(quedan), 10)
 
 
+
+class TestRespaldoRemoto(unittest.TestCase):
+    """Copia fuera de la Pi con rclone (simulado)."""
+    def setUp(self):
+        self.base = os.path.join(tempfile.mkdtemp(), "respaldos")
+        for n in ("2026-12-08_1317", "2026-12-09_1317"):
+            os.makedirs(os.path.join(self.base, n))
+            open(os.path.join(self.base, n, "manifiesto.json"), "w").write("{}")
+        self.ps = [mock.patch.object(R, "DIR_RESPALDOS", self.base), mock.patch.object(R, "REMOTO", "davis-cifrado:")]
+        for x in self.ps:
+            x.start()
+
+    def tearDown(self):
+        for x in self.ps:
+            x.stop()
+
+    def _ok(self, rc=0, err=""):
+        return mock.patch.object(R.subprocess, "run", return_value=mock.Mock(returncode=rc, stderr=err, stdout=""))
+
+    def test_sube_sin_sobrescribir_ni_borrar(self):
+        self.assertFalse(R.remoto_al_dia())
+        with self._ok() as run:
+            R.subir_remoto()
+        cmd = run.call_args[0][0]
+        self.assertEqual(cmd[:4], ["rclone", "copy", self.base, "davis-cifrado:davis_respaldos"])
+        self.assertIn("--ignore-existing", cmd)
+        self.assertNotIn("sync", cmd)
+        self.assertIn(".*", cmd)   # las marcas y el candado no se suben
+        self.assertTrue(R.remoto_al_dia())
+
+    def test_fallo_no_marca_y_avisa_una_vez_al_dia(self):
+        with self._ok(1, "AccessDenied"), self.assertRaisesRegex(RuntimeError, "AccessDenied"):
+            R.subir_remoto()
+        self.assertFalse(R.remoto_al_dia())
+        with mock.patch("davis_monitor.alertas.Notificador") as N:
+            R._avisar_fallo_remoto(RuntimeError("x"))
+            R._avisar_fallo_remoto(RuntimeError("x"))
+        self.assertEqual(N.return_value.enviar.call_count, 1)
+
+    def test_sin_rclone_instalado(self):
+        with mock.patch.object(R.subprocess, "run", side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(RuntimeError, "no está instalado"):
+                R.subir_remoto()
+
+    def test_sin_remoto_no_hace_nada(self):
+        with mock.patch.object(R, "REMOTO", ""), self._ok() as run:
+            R.subir_remoto()
+            self.assertTrue(R.remoto_al_dia())
+        run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

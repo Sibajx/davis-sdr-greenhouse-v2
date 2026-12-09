@@ -17,6 +17,11 @@ Estructura (datos/respaldos/):
 
 Retención: los 7 más recientes + 1 por semana (4 semanas) + 1 por mes (12 meses).
 Copia extra opcional: config `dir_respaldos_extra` (p. ej. un disco USB), separada por ';'.
+Copia fuera de la Pi: config `respaldo_remoto` (un remoto de rclone, p. ej. "davis-cifrado:").
+    Se sube con `rclone copy --ignore-existing` (nunca sobrescribe ni borra nada remoto);
+    el bucket debe tener una regla de retención (bucket lock) para que nadie pueda borrarlo
+    desde la Pi. Si falla, se reintenta cada hora y avisa por Telegram como mucho 1 vez al día.
+    Ver deploy/configurar_respaldo_remoto.sh y docs/GUIA_COMPLETA.md, sección 14.
 Restaurar: ver docs/GUIA_COMPLETA.md, sección 14.
 """
 import argparse
@@ -28,6 +33,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -44,6 +50,11 @@ MAX_EDAD_SEG = 23 * 3600
 RETENER_DIARIOS, RETENER_SEMANAS, RETENER_MESES = 7, 4, 12
 
 DIR_RESPALDOS = os.path.join(config.DIR_DATOS, "respaldos")
+REMOTO: str = str(config._valor("respaldo_remoto", "")).strip()
+CARPETA_REMOTA = "davis_respaldos"
+MARCA_REMOTO = ".remoto_ok"            # último respaldo que llegó completo al remoto
+MARCA_ALERTA = ".remoto_alerta"        # cuándo se avisó del último fallo (1 aviso al día como mucho)
+RCLONE_TIMEOUT_SEG = 30 * 60
 EXTRAS: List[str] = [os.path.expanduser(d.strip())
                      for d in str(config._valor("dir_respaldos_extra", "")).split(";") if d.strip()]
 
@@ -212,6 +223,69 @@ def respaldar() -> Dict:
     return man
 
 
+def _leer(ruta: str) -> str:
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def remoto_al_dia() -> bool:
+    """True si no hay remoto configurado o si el último respaldo local ya se subió."""
+    s = instantaneas()
+    return not REMOTO or not s or _leer(os.path.join(DIR_RESPALDOS, MARCA_REMOTO)) == s[-1]
+
+
+def subir_remoto() -> None:
+    """Sube a `REMOTO` todo lo que falte (respaldos y fijos). Nunca sobrescribe ni borra nada
+    remoto: --ignore-existing salta lo que ya está y la poda local no se replica. Lanza
+    RuntimeError si rclone falla o no está instalado."""
+    s = instantaneas()
+    if not REMOTO or not s:
+        return
+    destino = REMOTO.rstrip("/") + ("" if REMOTO.endswith(":") else "/") + CARPETA_REMOTA
+    cmd = ["rclone", "copy", DIR_RESPALDOS, destino, "--ignore-existing",
+           "--exclude", ".*", "--exclude", "*.parcial/**",
+           "--retries", "3", "--low-level-retries", "10", "--stats", "0", "--log-level", "ERROR"]
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=RCLONE_TIMEOUT_SEG)
+    except FileNotFoundError:
+        raise RuntimeError("rclone no está instalado (sudo apt install rclone)")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"rclone no terminó en {RCLONE_TIMEOUT_SEG // 60} min")
+    if r.returncode != 0:
+        raise RuntimeError(f"rclone salió con {r.returncode}: {(r.stderr or r.stdout).strip()[-300:]}")
+    with open(os.path.join(DIR_RESPALDOS, MARCA_REMOTO), "w", encoding="utf-8") as f:
+        f.write(s[-1])
+    try:
+        os.remove(os.path.join(DIR_RESPALDOS, MARCA_ALERTA))
+    except OSError:
+        pass
+    logger.info(f"Copia remota al día hasta {s[-1]} ({time.time() - t0:.0f} s)")
+
+
+def _avisar_fallo_remoto(ex: Exception) -> None:
+    """Anota el error y avisa por Telegram, como mucho una vez cada 24 h."""
+    logger.error(f"COPIA REMOTA FALLIDA: {ex}")
+    marca = os.path.join(DIR_RESPALDOS, MARCA_ALERTA)
+    try:
+        if time.time() - os.path.getmtime(marca) < 24 * 3600:
+            return
+    except OSError:
+        pass
+    try:
+        from .alertas import Notificador
+        n = Notificador()
+        n.enviar(f"Davis: la copia de respaldos fuera de la Pi está fallando ({ex})", "high", "floppy_disk,warning")
+        n.cerrar()
+        with open(marca, "w"):
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def verificar(base: str = None) -> List[str]:
     """Comprueba SHA-256 y que cada .gz se pueda descomprimir. Devuelve la lista de problemas."""
     base = base or DIR_RESPALDOS
@@ -252,6 +326,7 @@ def main() -> None:
     g.add_argument("--si-hace-falta", action="store_true", help="solo si el último respaldo tiene más de 23 h")
     g.add_argument("--listar", action="store_true")
     g.add_argument("--verificar", action="store_true")
+    g.add_argument("--subir", action="store_true", help="solo subir al remoto lo que falte")
     a = p.parse_args()
     _configurar_log()
     if a.listar:
@@ -263,6 +338,9 @@ def main() -> None:
         e = edad_ultimo()
         print(f"Último respaldo: hace {e / 3600:.1f} h" if e is not None else "Sin respaldos todavía")
         print(f"Carpeta: {DIR_RESPALDOS}" + (f"  · extra: {', '.join(EXTRAS)}" if EXTRAS else ""))
+        if REMOTO:
+            ult = _leer(os.path.join(DIR_RESPALDOS, MARCA_REMOTO)) or "ninguno todavía"
+            print(f"Remoto: {REMOTO}  · último subido: {ult}" + ("" if remoto_al_dia() else "  (PENDIENTE)"))
         return
     if a.verificar:
         prob = verificar()
@@ -276,10 +354,18 @@ def main() -> None:
         except BlockingIOError:
             print("Ya hay un respaldo en curso.")
             return
+        hace_falta = True
         if a.si_hace_falta:
             e = edad_ultimo()
-            if e is not None and e < MAX_EDAD_SEG:
-                return
+            hace_falta = e is None or e >= MAX_EDAD_SEG
+        if a.subir or not hace_falta:
+            if not remoto_al_dia() or a.subir:   # reintento cada hora hasta que suba
+                try:
+                    subir_remoto()
+                except RuntimeError as ex:
+                    _avisar_fallo_remoto(ex)
+                    sys.exit(1)
+            return
         try:
             respaldar()
         except Exception as ex:  # noqa: BLE001
@@ -291,6 +377,11 @@ def main() -> None:
                 n.cerrar()
             except Exception:  # noqa: BLE001
                 pass
+            sys.exit(1)
+        try:
+            subir_remoto()
+        except RuntimeError as ex:
+            _avisar_fallo_remoto(ex)
             sys.exit(1)
 
 

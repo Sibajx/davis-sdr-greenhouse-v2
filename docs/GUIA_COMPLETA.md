@@ -634,11 +634,61 @@ Se respalda **solo, cada día**, sin detener nada. El respaldo usa la API de bac
 
 Cada respaldo se copiará también ahí (en `davis_respaldos/`), con la misma retención. Si el disco no está conectado, solo queda un aviso en el log.
 
+### 14.1 Copia fuera de la Pi (Cloudflare R2, cifrada)
+
+Protege contra que la microSD muera, contra un robo de la Pi y contra alguien que entre a la Pi y borre o cifre los datos. Después de cada respaldo, `rclone` sube lo que falte a un bucket de R2. Los archivos se **cifran en la Pi** antes de salir (llevan `usuarios.db` y `config.json`). La subida **nunca sobrescribe ni borra** nada remoto, y el bucket tiene una regla de retención: ni la Pi ni un atacante con su token pueden borrar una copia antes de 30 días.
+
+**Una sola vez, en el panel de Cloudflare:**
+
+1. **Activar R2** (R2 → *Purchase R2*). Pide un método de pago aunque el uso quede en la capa gratuita (10 GB). Con unos 20 MB por día y 180 días de retención se usan unos 3.6 GB.
+2. **Crear el bucket** `davis-respaldos` (ubicación automática).
+3. **Regla de retención** (bucket → *Settings* → *Bucket lock rules*):
+   - `30-dias`: sin prefijo, 30 días;
+   - `fijos-siempre`: prefijo `davis_respaldos/fijos/`, indefinida.
+4. **Ciclo de vida** (bucket → *Settings* → *Object lifecycle rules*): `180-dias`, prefijo `davis_respaldos/20`, borrar objetos a los 180 días. No toca `fijos/`.
+5. **Token** (R2 → *Manage API tokens* → *Create API token*): permiso **Object Read & Write**, solo para el bucket `davis-respaldos`. Copia el *Access Key ID* y el *Secret Access Key*; solo se muestran una vez.
+
+Con Wrangler, los pasos 2 a 4 son:
+
+```bash
+npx wrangler r2 bucket create davis-respaldos
+npx wrangler r2 bucket lock add davis-respaldos --name 30-dias --retention-days 30
+npx wrangler r2 bucket lock add davis-respaldos --name fijos-siempre --prefix davis_respaldos/fijos/ --retention-indefinite
+npx wrangler r2 bucket lifecycle add davis-respaldos --name 180-dias --prefix davis_respaldos/20 --expire-days 180
+```
+
+**En la Pi:**
+
+```bash
+sudo apt install rclone
+cd ~/Escritorio/files/davis_v2 && bash deploy/configurar_respaldo_remoto.sh
+```
+
+El script pide el ID de la cuenta, el bucket y el token, genera las dos contraseñas de cifrado y **te las muestra una sola vez**. Guárdalas en tu gestor de contraseñas: sin ellas, la copia remota no se puede abrir. Después activa `"respaldo_remoto": "davis-cifrado:"` en `config.json` y hace la primera subida.
+
+**Funcionamiento:** el mismo cron de cada hora sube lo que falte. Si la subida falla (sin internet, token vencido), se reintenta cada hora y avisa por Telegram como mucho una vez al día. `davis respaldo listar` muestra el último respaldo subido y si hay algo pendiente. Para subir a mano: `python3 -m davis_monitor.respaldo --subir`.
+
+**Restaurar desde R2** (desde la Pi o desde otra máquina con `rclone`):
+
+1. Si la Pi se perdió, crea en otra máquina los remotos `davis-r2` y `davis-cifrado` con las mismas opciones que escribe el script: un token nuevo de solo lectura y las **dos contraseñas guardadas**.
+2. Ejecuta:
+
+```bash
+rclone lsf davis-cifrado:davis_respaldos/                      # respaldos disponibles
+rclone copy davis-cifrado:davis_respaldos/2026-12-09_1317 ./restaurar
+rclone copy davis-cifrado:davis_respaldos/fijos ./restaurar/fijos
+```
+
+3. Sigue los pasos de **Restaurar** de abajo con `R=./restaurar`.
+
+Prueba una restauración al configurarlo y anota la fecha. Un respaldo que nunca se ha restaurado no está probado.
+
 | Comando | Qué hace |
 |---|---|
 | `davis respaldo` | Respaldar ahora |
 | `davis respaldo listar` | Lista los respaldos y cuánto hace del último |
 | `davis respaldo verificar` | Comprueba SHA-256 y que cada archivo se pueda descomprimir |
+| `python3 -m davis_monitor.respaldo --subir` | Sube a R2 lo que falte (sección 14.1) |
 
 ### Restaurar
 
